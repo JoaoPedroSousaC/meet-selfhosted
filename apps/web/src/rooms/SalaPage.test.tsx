@@ -15,6 +15,18 @@ vi.mock('@livekit/components-react', () => ({
   RoomAudioRenderer: () => null,
   useTracks: () => [],
   VideoTrack: () => null,
+  // A BarraDeControles vive dentro da sala e consome estes.
+  useLocalParticipant: () => ({
+    isMicrophoneEnabled: true,
+    isCameraEnabled: true,
+    isScreenShareEnabled: false,
+    localParticipant: {
+      setMicrophoneEnabled: vi.fn(),
+      setCameraEnabled: vi.fn(),
+      setScreenShareEnabled: vi.fn(),
+    },
+  }),
+  useRoomContext: () => ({ disconnect: vi.fn() }),
 }));
 
 function renderizar(): void {

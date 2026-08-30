@@ -1,12 +1,14 @@
 import { useMemo, useState, type JSX } from 'react';
-import { useParams } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
 import { LiveKitRoom, RoomAudioRenderer } from '@livekit/components-react';
 import { pedirToken, type ConexaoSala } from './api';
 import { PreSala, type DispositivosEscolhidos } from './PreSala';
 import { GradeDeVideo } from './GradeDeVideo';
+import { BarraDeControles } from './BarraDeControles';
 
 export function SalaPage(): JSX.Element {
   const { slug = '' } = useParams();
+  const navigate = useNavigate();
   const [conexao, setConexao] = useState<ConexaoSala | null>(null);
   const [dispositivos, setDispositivos] = useState<DispositivosEscolhidos | null>(null);
   const [erro, setErro] = useState<string | null>(null);
@@ -63,9 +65,10 @@ export function SalaPage(): JSX.Element {
       // Sem handler de desconexao que derrube a sala: o LiveKit reconecta
       // sozinho, e jogar o usuario de volta para a pre-sala a cada queda
       // transitoria destruiria a sessao no meio de uma reconexao normal.
-      className="min-h-screen bg-slate-950"
+      className="flex h-screen flex-col bg-slate-950"
     >
       <GradeDeVideo />
+      <BarraDeControles onSair={() => navigate('/')} />
       {/* Sem isto não sai áudio nenhum: é ele que anexa as tracks de áudio ao DOM. */}
       <RoomAudioRenderer />
     </LiveKitRoom>

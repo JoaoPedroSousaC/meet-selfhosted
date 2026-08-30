@@ -1,0 +1,69 @@
+import type { JSX, ReactNode } from 'react';
+import { useLocalParticipant, useRoomContext } from '@livekit/components-react';
+
+type BotaoProps = {
+  rotulo: string;
+  ativo: boolean;
+  onClick: () => void;
+  children: ReactNode;
+  destrutivo?: boolean;
+};
+
+function Botao({ rotulo, ativo, onClick, children, destrutivo }: BotaoProps): JSX.Element {
+  const cor = destrutivo
+    ? 'bg-red-600 hover:bg-red-500 text-white'
+    : ativo
+      ? 'bg-slate-700 hover:bg-slate-600 text-white'
+      : 'bg-red-600/90 hover:bg-red-500 text-white';
+  return (
+    <button
+      type="button"
+      aria-label={rotulo}
+      aria-pressed={destrutivo ? undefined : ativo}
+      onClick={onClick}
+      className={`rounded-full px-4 py-2 text-sm font-medium transition ${cor}`}
+    >
+      {children}
+    </button>
+  );
+}
+
+export function BarraDeControles({ onSair }: { onSair: () => void }): JSX.Element {
+  const { isMicrophoneEnabled, isCameraEnabled, isScreenShareEnabled, localParticipant } =
+    useLocalParticipant();
+  const room = useRoomContext();
+
+  async function sair(): Promise<void> {
+    await room.disconnect();
+    onSair();
+  }
+
+  return (
+    <div className="flex items-center justify-center gap-3 border-t border-slate-800 bg-slate-900 p-3">
+      <Botao
+        rotulo={isMicrophoneEnabled ? 'Desligar microfone' : 'Ligar microfone'}
+        ativo={isMicrophoneEnabled}
+        onClick={() => void localParticipant.setMicrophoneEnabled(!isMicrophoneEnabled)}
+      >
+        {isMicrophoneEnabled ? 'Microfone' : 'Mudo'}
+      </Botao>
+      <Botao
+        rotulo={isCameraEnabled ? 'Desligar câmera' : 'Ligar câmera'}
+        ativo={isCameraEnabled}
+        onClick={() => void localParticipant.setCameraEnabled(!isCameraEnabled)}
+      >
+        {isCameraEnabled ? 'Câmera' : 'Sem vídeo'}
+      </Botao>
+      <Botao
+        rotulo={isScreenShareEnabled ? 'Parar de compartilhar' : 'Compartilhar tela'}
+        ativo={isScreenShareEnabled}
+        onClick={() => void localParticipant.setScreenShareEnabled(!isScreenShareEnabled)}
+      >
+        Tela
+      </Botao>
+      <Botao rotulo="Sair da reunião" ativo={false} destrutivo onClick={() => void sair()}>
+        Sair
+      </Botao>
+    </div>
+  );
+}
