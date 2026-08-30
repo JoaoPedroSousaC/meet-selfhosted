@@ -1,9 +1,11 @@
 import { INestApplication } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { JwtModule } from '@nestjs/jwt';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
+import { UsersService } from '../users/users.service';
 
 describe('POST /auth/register', () => {
   let app: INestApplication;
@@ -13,10 +15,12 @@ describe('POST /auth/register', () => {
     authService.register.mockReset();
     authService.login.mockReset();
     const moduleRef = await Test.createTestingModule({
+      imports: [JwtModule.register({ secret: 'segredo-de-teste-com-mais-de-32-chars' })],
       controllers: [AuthController],
       providers: [
         { provide: AuthService, useValue: authService },
         { provide: ConfigService, useValue: { getOrThrow: () => 12 } },
+        { provide: UsersService, useValue: { findSafeById: jest.fn() } },
       ],
     }).compile();
     app = moduleRef.createNestApplication();
@@ -77,10 +81,12 @@ describe('POST /auth/login', () => {
   beforeEach(async () => {
     authService.login.mockReset();
     const moduleRef = await Test.createTestingModule({
+      imports: [JwtModule.register({ secret: 'segredo-de-teste-com-mais-de-32-chars' })],
       controllers: [AuthController],
       providers: [
         { provide: AuthService, useValue: authService },
         { provide: ConfigService, useValue: { getOrThrow: () => 12 } },
+        { provide: UsersService, useValue: { findSafeById: jest.fn() } },
       ],
     }).compile();
     app = moduleRef.createNestApplication();

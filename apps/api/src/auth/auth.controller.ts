@@ -1,18 +1,32 @@
-import { Body, Controller, HttpCode, HttpStatus, Post, Res, UsePipes } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Post,
+  Res,
+  UnauthorizedException,
+  UseGuards,
+  UsePipes,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { CookieOptions, Response } from 'express';
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
-import type { SafeUser } from '../users/users.service';
+import { UsersService, type SafeUser } from '../users/users.service';
 import { AuthService } from './auth.service';
 import { loginSchema, type LoginDto } from './dto/login.dto';
 import { registerSchema, type RegisterDto } from './dto/register.dto';
-import { SESSION_COOKIE } from './session';
+import { CurrentUser } from './current-user.decorator';
+import { JwtAuthGuard } from './jwt-auth.guard';
+import { SESSION_COOKIE, type JwtPayload } from './session';
 
 @Controller('auth')
 export class AuthController {
   constructor(
     private readonly auth: AuthService,
     private readonly config: ConfigService,
+    private readonly users: UsersService,
   ) {}
 
   @Post('register')
@@ -30,6 +44,16 @@ export class AuthController {
   ): Promise<SafeUser> {
     const { user, token } = await this.auth.login(dados.email, dados.password);
     res.cookie(SESSION_COOKIE, token, this.opcoesCookie());
+    return user;
+  }
+
+  @Get('me')
+  @UseGuards(JwtAuthGuard)
+  async me(@CurrentUser() atual: JwtPayload): Promise<SafeUser> {
+    const user = await this.users.findSafeById(atual.sub);
+    if (!user) {
+      throw new UnauthorizedException('Sessão inválida');
+    }
     return user;
   }
 
