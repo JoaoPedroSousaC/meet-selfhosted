@@ -7,5 +7,38 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-// Os modelos chegam na Fatia 2 (User, Room) e na Fatia 5
-// (RoomEvent, MeetingSession, Participation).
+enum Role {
+  ADMIN
+  USER
+}
+
+model User {
+  id           String    @id @default(uuid())
+  email        String    @unique
+  passwordHash String
+  name         String
+  role         Role      @default(USER)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  // LGPD: usuario removido e anonimizado, nunca apagado fisicamente.
+  deletedAt    DateTime?
+
+  createdRooms Room[] @relation("RoomCreator")
+
+  @@index([deletedAt])
+}
+
+model Room {
+  id          String    @id @default(uuid())
+  slug        String    @unique
+  name        String
+  createdById String
+  createdAt   DateTime  @default(now())
+  archivedAt  DateTime?
+
+  // O criador e o host natural da sala — gancho para a moderacao do v1.1.
+  createdBy User @relation("RoomCreator", fields: [createdById], references: [id])
+
+  @@index([createdById])
+  @@index([archivedAt])
+}
