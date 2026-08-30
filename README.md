@@ -85,7 +85,27 @@ docker compose -f infra/docker-compose.yml down -v  # apaga o volume do Postgres
 
 **Fatia 1 — Esqueleto e infra: concluída.** PostgreSQL e LiveKit em Docker,
 API NestJS com ambiente validado na subida e `/health` que verifica de verdade
-as duas dependências, app web servindo a tela de status.
+as duas dependências.
 
-**Próxima — Fatia 2: autenticação.** Modelos `User` e `Room`, cadastro e login
-com Argon2id, JWT de sessão e papéis `ADMIN`/`USER`.
+**Fatia 2 — Autenticação: concluída.** Modelos `User` e `Room`, cadastro, login
+e logout, senhas com Argon2id, sessão em cookie `httpOnly` e guards de
+autenticação e papel. Tela de login no web.
+
+**Próxima — Fatia 3: entrar na sala.** `POST /api/rooms` e
+`POST /api/rooms/{slug}/token`, pré-sala com seleção de dispositivos, e duas
+pessoas se vendo e ouvindo — a primeira chamada real.
+
+### Criar a primeira conta
+
+```bash
+curl -X POST http://localhost:3100/auth/register \
+  -H 'Content-Type: application/json' \
+  -d '{"email":"voce@empresa.com","name":"Seu Nome","password":"uma-senha-de-12-ou-mais"}'
+```
+
+Para promover a conta a `ADMIN` (o painel da Fatia 5 vai exigir):
+
+```bash
+docker exec meet-postgres-1 psql -U meet -d meet \
+  -c "UPDATE \"User\" SET role='ADMIN' WHERE email='voce@empresa.com';"
+```
