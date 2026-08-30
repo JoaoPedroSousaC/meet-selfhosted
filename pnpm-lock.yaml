@@ -20,6 +20,9 @@ importers:
 
   apps/api:
     dependencies:
+      '@livekit/protocol':
+        specifier: 1.48.0
+        version: 1.48.0
       '@meet/shared':
         specifier: workspace:*
         version: link:../../packages/shared

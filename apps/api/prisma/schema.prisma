@@ -42,3 +42,70 @@ model Room {
   @@index([createdById])
   @@index([archivedAt])
 }
+
+enum ParticipationOrigin {
+  MEMBER
+  GUEST
+}
+
+enum FechamentoParticipacao {
+  // participant_left recebido: horario observado.
+  OBSERVED
+  // Inferido no fim da reuniao: o evento de saida nunca chegou.
+  RECONCILED
+}
+
+/// Log cru, append-only. Nunca atualizado, nunca apagado.
+/// Fonte de verdade da auditoria — as projecoes sao derivadas deste.
+model RoomEvent {
+  id         String   @id @default(uuid())
+  /// id do webhook do LiveKit: e o que torna o endpoint idempotente.
+  eventId    String   @unique
+  type       String
+  roomName   String
+  roomSid    String?
+  identity   String?
+  payload    Json
+  occurredAt DateTime
+  receivedAt DateTime @default(now())
+
+  @@index([roomName, occurredAt])
+  @@index([type])
+}
+
+/// Projecao: uma reuniao concreta.
+model MeetingSession {
+  id               String    @id @default(uuid())
+  roomName         String
+  roomSid          String    @unique
+  startedAt        DateTime
+  endedAt          DateTime?
+  peakParticipants Int       @default(0)
+
+  participations Participation[]
+
+  @@index([roomName, startedAt])
+  @@index([endedAt])
+}
+
+/// Projecao: a presenca de uma pessoa numa reuniao.
+model Participation {
+  id               String                  @id @default(uuid())
+  meetingSessionId String
+  /// Para quem tem conta, e o User.id. Para convidado, vem prefixada por guest:.
+  identity         String
+  name             String
+  participantSid   String
+  userId           String?
+  origin           ParticipationOrigin     @default(MEMBER)
+  joinedAt         DateTime
+  leftAt           DateTime?
+  durationSeconds  Int?
+  closedBy         FechamentoParticipacao?
+
+  meetingSession MeetingSession @relation(fields: [meetingSessionId], references: [id], onDelete: Cascade)
+
+  @@unique([meetingSessionId, participantSid])
+  @@index([identity])
+  @@index([leftAt])
+}

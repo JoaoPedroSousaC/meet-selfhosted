@@ -4,6 +4,7 @@ import { AuthModule } from './auth/auth.module';
 import { validateEnv } from './config/env.schema';
 import { HealthController } from './health/health.controller';
 import { LivekitModule } from './livekit/livekit.module';
+import { PainelModule } from './painel/painel.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { RoomsModule } from './rooms/rooms.module';
 import { UsersModule } from './users/users.module';
@@ -16,6 +17,7 @@ import { UsersModule } from './users/users.module';
     UsersModule,
     AuthModule,
     RoomsModule,
+    PainelModule,
   ],
   controllers: [HealthController],
 })
