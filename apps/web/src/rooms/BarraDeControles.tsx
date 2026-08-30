@@ -28,7 +28,13 @@ function Botao({ rotulo, ativo, onClick, children, destrutivo }: BotaoProps): JS
   );
 }
 
-export function BarraDeControles({ onSair }: { onSair: () => void }): JSX.Element {
+type Props = {
+  onSair: () => void;
+  chatAberto: boolean;
+  onAlternarChat: () => void;
+};
+
+export function BarraDeControles({ onSair, chatAberto, onAlternarChat }: Props): JSX.Element {
   const { isMicrophoneEnabled, isCameraEnabled, isScreenShareEnabled, localParticipant } =
     useLocalParticipant();
   const room = useRoomContext();
@@ -60,6 +66,13 @@ export function BarraDeControles({ onSair }: { onSair: () => void }): JSX.Elemen
         onClick={() => void localParticipant.setScreenShareEnabled(!isScreenShareEnabled)}
       >
         Tela
+      </Botao>
+      <Botao
+        rotulo={chatAberto ? 'Fechar chat' : 'Abrir chat'}
+        ativo={chatAberto}
+        onClick={onAlternarChat}
+      >
+        Chat
       </Botao>
       <Botao rotulo="Sair da reunião" ativo={false} destrutivo onClick={() => void sair()}>
         Sair

@@ -5,6 +5,7 @@ import { pedirToken, type ConexaoSala } from './api';
 import { PreSala, type DispositivosEscolhidos } from './PreSala';
 import { GradeDeVideo } from './GradeDeVideo';
 import { BarraDeControles } from './BarraDeControles';
+import { Chat } from './Chat';
 
 export function SalaPage(): JSX.Element {
   const { slug = '' } = useParams();
@@ -12,6 +13,7 @@ export function SalaPage(): JSX.Element {
   const [conexao, setConexao] = useState<ConexaoSala | null>(null);
   const [dispositivos, setDispositivos] = useState<DispositivosEscolhidos | null>(null);
   const [erro, setErro] = useState<string | null>(null);
+  const [chatAberto, setChatAberto] = useState(false);
 
   // O LiveKitRoom guarda `audio`/`video`/`options` nas dependências do efeito
   // que registra o gatilho de publicação (RoomEvent.SignalConnected). Objetos
@@ -67,8 +69,17 @@ export function SalaPage(): JSX.Element {
       // transitoria destruiria a sessao no meio de uma reconexao normal.
       className="flex h-screen flex-col bg-slate-950"
     >
-      <GradeDeVideo />
-      <BarraDeControles onSair={() => navigate('/')} />
+      <div className="flex min-h-0 flex-1">
+        <div className="flex min-w-0 flex-1 flex-col">
+          <GradeDeVideo />
+        </div>
+        <Chat aberto={chatAberto} onFechar={() => setChatAberto(false)} />
+      </div>
+      <BarraDeControles
+        onSair={() => navigate('/')}
+        chatAberto={chatAberto}
+        onAlternarChat={() => setChatAberto((a) => !a)}
+      />
       {/* Sem isto não sai áudio nenhum: é ele que anexa as tracks de áudio ao DOM. */}
       <RoomAudioRenderer />
     </LiveKitRoom>

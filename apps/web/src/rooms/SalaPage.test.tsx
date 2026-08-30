@@ -27,6 +27,7 @@ vi.mock('@livekit/components-react', () => ({
     },
   }),
   useRoomContext: () => ({ disconnect: vi.fn() }),
+  useChat: () => ({ chatMessages: [], send: vi.fn(), isSending: false }),
 }));
 
 function renderizar(): void {
