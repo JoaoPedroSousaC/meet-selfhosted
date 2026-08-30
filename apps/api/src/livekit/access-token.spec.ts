@@ -21,9 +21,9 @@ type Claims = {
     canPublish?: boolean;
     canSubscribe?: boolean;
     canPublishData?: boolean;
-    canUpdateOwnMetadata?: boolean;
     roomCreate?: boolean;
     roomAdmin?: boolean;
+    canUpdateOwnMetadata?: boolean;
   };
 };
 
@@ -53,13 +53,12 @@ describe('LivekitService.issueAccessToken', () => {
     expect(video.canPublish).toBe(true);
     expect(video.canSubscribe).toBe(true);
     expect(video.canPublishData).toBe(true);
-    // Mão levantada é atributo do próprio participante; sem este grant o
-    // servidor recusa o setAttributes sem erro visível no cliente.
-    expect(video.canUpdateOwnMetadata).toBe(true);
 
-    // Participante nao administra nem cria salas: isso e do backend.
+    // Participante não administra nem cria salas: isso é do backend. E não
+    // altera os próprios metadados: nada no produto depende disso.
     expect(video.roomCreate).toBeFalsy();
     expect(video.roomAdmin).toBeFalsy();
+    expect(video.canUpdateOwnMetadata).toBeFalsy();
   });
 
   it('expõe a wsUrl que o navegador deve usar, não a http', () => {

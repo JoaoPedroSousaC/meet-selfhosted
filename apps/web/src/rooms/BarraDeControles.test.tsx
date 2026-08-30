@@ -2,32 +2,33 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { BarraDeControles } from './BarraDeControles';
-import { decodificarReacao } from './reacoes';
 
 const setMicrophoneEnabled = vi.fn();
 const setCameraEnabled = vi.fn();
 const setScreenShareEnabled = vi.fn();
 const disconnect = vi.fn();
-const enviarReacao = vi.fn();
-const setAttributes = vi.fn();
-const estado = { mic: true, cam: true, tela: false, atributos: {} as Record<string, string> };
+const estado = { mic: true, cam: true, tela: false };
 
 vi.mock('@livekit/components-react', () => ({
   useLocalParticipant: () => ({
     isMicrophoneEnabled: estado.mic,
     isCameraEnabled: estado.cam,
     isScreenShareEnabled: estado.tela,
-    localParticipant: {
-      setMicrophoneEnabled,
-      setCameraEnabled,
-      setScreenShareEnabled,
-      setAttributes,
-      attributes: estado.atributos,
-    },
+    localParticipant: { setMicrophoneEnabled, setCameraEnabled, setScreenShareEnabled },
   }),
   useRoomContext: () => ({ disconnect }),
-  useDataChannel: () => ({ send: enviarReacao }),
+  useMediaDeviceSelect: () => ({
+    devices: [{ deviceId: 'd1', label: 'Dispositivo', kind: 'audioinput' }],
+    activeDeviceId: 'd1',
+    setActiveMediaDevice: vi.fn(),
+  }),
 }));
+
+function renderizar(chatAberto = false) {
+  return render(
+    <BarraDeControles onSair={vi.fn()} chatAberto={chatAberto} onAlternarChat={vi.fn()} />,
+  );
+}
 
 beforeEach(() => {
   setMicrophoneEnabled.mockReset();
@@ -37,35 +38,62 @@ beforeEach(() => {
   estado.mic = true;
   estado.cam = true;
   estado.tela = false;
-  estado.atributos = {};
-  enviarReacao.mockReset();
-  setAttributes.mockReset();
 });
 
 describe('BarraDeControles', () => {
   it('desliga o microfone que está ligado', async () => {
-    render(<BarraDeControles onSair={vi.fn()} chatAberto={false} onAlternarChat={vi.fn()} />);
+    renderizar();
     await userEvent.click(screen.getByRole('button', { name: 'Desligar microfone' }));
     expect(setMicrophoneEnabled).toHaveBeenCalledWith(false);
   });
 
   it('liga o microfone que está desligado', async () => {
     estado.mic = false;
-    render(<BarraDeControles onSair={vi.fn()} chatAberto={false} onAlternarChat={vi.fn()} />);
+    renderizar();
     await userEvent.click(screen.getByRole('button', { name: 'Ligar microfone' }));
     expect(setMicrophoneEnabled).toHaveBeenCalledWith(true);
   });
 
   it('alterna a câmera', async () => {
-    render(<BarraDeControles onSair={vi.fn()} chatAberto={false} onAlternarChat={vi.fn()} />);
+    renderizar();
     await userEvent.click(screen.getByRole('button', { name: 'Desligar câmera' }));
     expect(setCameraEnabled).toHaveBeenCalledWith(false);
   });
 
-  it('inicia o compartilhamento de tela', async () => {
-    render(<BarraDeControles onSair={vi.fn()} chatAberto={false} onAlternarChat={vi.fn()} />);
-    await userEvent.click(screen.getByRole('button', { name: 'Compartilhar tela' }));
-    expect(setScreenShareEnabled).toHaveBeenCalledWith(true);
+  it('oferece trocar microfone e câmera sem sair da chamada', async () => {
+    renderizar();
+    expect(screen.getByRole('button', { name: 'Trocar microfone' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Trocar câmera' })).toBeInTheDocument();
+  });
+
+  it('apresenta a tela inteira com a superfície e o content hint certos', async () => {
+    renderizar();
+    await userEvent.click(screen.getByRole('button', { name: 'Apresentar agora' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'A tela inteira' }));
+
+    expect(setScreenShareEnabled).toHaveBeenCalledWith(true, {
+      video: { displaySurface: 'monitor' },
+      audio: false,
+      systemAudio: 'exclude',
+      // Tela mostra texto: nitidez importa mais que fluidez.
+      contentHint: 'detail',
+    });
+  });
+
+  it('usa content hint de movimento ao apresentar uma aba', async () => {
+    renderizar();
+    await userEvent.click(screen.getByRole('button', { name: 'Apresentar agora' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Uma aba do navegador' }));
+
+    const opcoes = setScreenShareEnabled.mock.calls[0]?.[1] as { contentHint: string };
+    expect(opcoes.contentHint).toBe('motion');
+  });
+
+  it('para de apresentar quando já está compartilhando', async () => {
+    estado.tela = true;
+    renderizar();
+    await userEvent.click(screen.getByRole('button', { name: 'Parar de apresentar' }));
+    expect(setScreenShareEnabled).toHaveBeenCalledWith(false);
   });
 
   it('desconecta e avisa quem chamou ao sair', async () => {
@@ -85,32 +113,9 @@ describe('BarraDeControles', () => {
     expect(onAlternarChat).toHaveBeenCalled();
   });
 
-  it('levanta a mão gravando o atributo', async () => {
-    render(<BarraDeControles onSair={vi.fn()} chatAberto={false} onAlternarChat={vi.fn()} />);
-    await userEvent.click(screen.getByRole('button', { name: 'Levantar a mão' }));
-    expect(setAttributes).toHaveBeenCalledWith({ maoLevantada: '1' });
-  });
-
-  it('baixa a mão zerando o atributo', async () => {
-    estado.atributos = { maoLevantada: '1' };
-    render(<BarraDeControles onSair={vi.fn()} chatAberto={false} onAlternarChat={vi.fn()} />);
-    await userEvent.click(screen.getByRole('button', { name: 'Baixar a mão' }));
-    expect(setAttributes).toHaveBeenCalledWith({ maoLevantada: '' });
-  });
-
-  it('envia reação sem exigir entrega confiável', async () => {
-    render(<BarraDeControles onSair={vi.fn()} chatAberto={false} onAlternarChat={vi.fn()} />);
-    await userEvent.click(screen.getByRole('button', { name: 'Reagir com 👏' }));
-
-    const [payload, opcoes] = enviarReacao.mock.calls[0] as [Uint8Array, { reliable: boolean }];
-    expect(decodificarReacao(payload)).toBe('👏');
-    // Reação é efêmera: perder uma é melhor que atrasar a fila do canal.
-    expect(opcoes).toEqual({ reliable: false });
-  });
-
-  it('sinaliza estado desligado para leitores de tela', () => {
+  it('sinaliza microfone desligado para leitores de tela', () => {
     estado.mic = false;
-    render(<BarraDeControles onSair={vi.fn()} chatAberto={false} onAlternarChat={vi.fn()} />);
+    renderizar();
     expect(screen.getByRole('button', { name: 'Ligar microfone' })).toHaveAttribute(
       'aria-pressed',
       'false',

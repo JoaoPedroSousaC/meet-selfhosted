@@ -95,19 +95,25 @@ export function SalaPage(): JSX.Element {
       // Sem handler de desconexao que derrube a sala: o LiveKit reconecta
       // sozinho, e jogar o usuario de volta para a pre-sala a cada queda
       // transitoria destruiria a sessao no meio de uma reconexao normal.
-      className="flex h-screen flex-col bg-slate-950"
+      className="flex h-screen flex-col bg-[#202124]"
     >
-      <div className="flex min-h-0 flex-1">
+      <div className="flex min-h-0 flex-1 gap-3 pr-3 pb-0 lg:pr-3">
         <div className="flex min-w-0 flex-1 flex-col">
           <GradeDeVideo />
         </div>
+        <div className="hidden py-3 lg:block" />
         <Chat aberto={chatAberto} onFechar={() => setChatAberto(false)} />
       </div>
-      <BarraDeControles
-        onSair={() => navigate('/')}
-        chatAberto={chatAberto}
-        onAlternarChat={() => setChatAberto((a) => !a)}
-      />
+
+      <footer className="flex items-center justify-between px-4">
+        <span className="hidden w-48 truncate text-sm text-[#e8eaed] sm:block">{slug}</span>
+        <BarraDeControles
+          onSair={() => navigate('/')}
+          chatAberto={chatAberto}
+          onAlternarChat={() => setChatAberto((a) => !a)}
+        />
+        <span className="hidden w-48 sm:block" />
+      </footer>
       {/* Sem isto não sai áudio nenhum: é ele que anexa as tracks de áudio ao DOM. */}
       <RoomAudioRenderer />
     </LiveKitRoom>

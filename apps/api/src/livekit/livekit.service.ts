@@ -75,10 +75,6 @@ export class LivekitService {
       canPublish: true,
       canSubscribe: true,
       canPublishData: true,
-      // Necessário para o participante marcar a própria mão levantada: o
-      // atributo é gravado pelo cliente e sincronizado pelo servidor, e sem
-      // este grant o setAttributes é recusado silenciosamente.
-      canUpdateOwnMetadata: true,
     });
     return at.toJwt();
   }
