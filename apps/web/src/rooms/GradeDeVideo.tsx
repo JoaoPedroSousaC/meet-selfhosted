@@ -2,6 +2,24 @@ import type { JSX } from 'react';
 import { Track } from 'livekit-client';
 import { useTracks, VideoTrack } from '@livekit/components-react';
 
+type TrackRef = Parameters<typeof VideoTrack>[0]['trackRef'];
+
+function nomeDe(ref: TrackRef): string {
+  return ref.participant.name || ref.participant.identity;
+}
+
+function Tile({ trackRef }: { trackRef: TrackRef }): JSX.Element {
+  return (
+    <div
+      className="relative aspect-video overflow-hidden rounded bg-slate-900"
+      data-testid="tile-participante"
+    >
+      <VideoTrack trackRef={trackRef} className="h-full w-full object-cover" />
+      <span className="absolute bottom-1 left-2 text-xs text-white/90">{nomeDe(trackRef)}</span>
+    </div>
+  );
+}
+
 export function GradeDeVideo(): JSX.Element {
   const tracks = useTracks([Track.Source.Camera, Track.Source.ScreenShare], {
     onlySubscribed: false,
@@ -11,20 +29,37 @@ export function GradeDeVideo(): JSX.Element {
     return <p className="p-8 text-slate-400">Ninguém com câmera ligada ainda.</p>;
   }
 
+  const cameras = tracks.filter((t) => t.source === Track.Source.Camera);
+  const tela = tracks.find((t) => t.source === Track.Source.ScreenShare);
+
+  // Sem tela compartilhada: grade simples.
+  if (!tela) {
+    return (
+      <div className="grid flex-1 grid-cols-1 gap-2 overflow-y-auto p-2 sm:grid-cols-2 lg:grid-cols-3">
+        {cameras.map((ref) => (
+          <Tile key={`${ref.participant.identity}-${ref.source}`} trackRef={ref} />
+        ))}
+      </div>
+    );
+  }
+
+  // Com tela compartilhada: ela e o conteúdo, as câmeras viram faixa. Sem isso
+  // a tela seria só mais um quadradinho — inútil para ler código ou slide.
   return (
-    <div className="grid grid-cols-1 gap-2 p-2 sm:grid-cols-2 lg:grid-cols-3">
-      {tracks.map((trackRef) => (
-        <div
-          key={`${trackRef.participant.identity}-${trackRef.source}`}
-          className="relative aspect-video overflow-hidden rounded bg-slate-900"
-          data-testid="tile-participante"
-        >
-          <VideoTrack trackRef={trackRef} className="h-full w-full object-cover" />
-          <span className="absolute bottom-1 left-2 text-xs text-white/90">
-            {trackRef.participant.name || trackRef.participant.identity}
-          </span>
+    <div className="flex min-h-0 flex-1 flex-col gap-2 p-2 lg:flex-row">
+      <section className="flex min-h-0 min-w-0 flex-1 flex-col" data-testid="palco">
+        <p className="mb-1 text-xs text-slate-400">{nomeDe(tela)} está compartilhando a tela</p>
+        <div className="min-h-0 flex-1 overflow-hidden rounded bg-black">
+          <VideoTrack trackRef={tela} className="h-full w-full object-contain" />
         </div>
-      ))}
+      </section>
+      <aside className="flex shrink-0 gap-2 overflow-x-auto lg:w-56 lg:flex-col lg:overflow-x-visible lg:overflow-y-auto">
+        {cameras.map((ref) => (
+          <div key={`${ref.participant.identity}-${ref.source}`} className="w-40 shrink-0 lg:w-full">
+            <Tile trackRef={ref} />
+          </div>
+        ))}
+      </aside>
     </div>
   );
 }
