@@ -87,15 +87,39 @@ docker compose -f infra/docker-compose.yml down -v  # apaga o volume do Postgres
 API NestJS com ambiente validado na subida e `/health` que verifica de verdade
 as duas dependências.
 
+**Fatia 3 — Entrar na sala: concluída.** Criação de sala, emissão do token de
+acesso ao SFU, pré-sala com escolha de câmera e microfone, e a chamada de vídeo
+funcionando. Provado por E2E com dois navegadores.
+
 **Fatia 2 — Autenticação: concluída.** Modelos `User` e `Room`, cadastro, login
 e logout, senhas com Argon2id, sessão em cookie `httpOnly` e guards de
 autenticação e papel. Tela de login no web.
 
-**Próxima — Fatia 3: entrar na sala.** `POST /api/rooms` e
-`POST /api/rooms/{slug}/token`, pré-sala com seleção de dispositivos, e duas
-pessoas se vendo e ouvindo — a primeira chamada real.
+**Próxima — Fatia 4: sala completa.** Compartilhamento de tela, chat pelo data
+channel, controles de mídia e sair da sala.
 
-### Criar a primeira conta
+### Conta padrão
+
+O seed cria uma conta `ADMIN` para desenvolvimento:
+
+```bash
+pnpm --filter @meet/api db:seed     # admin@mail.com / senha#123
+```
+
+É idempotente e **recusa rodar com `NODE_ENV=production`** — a senha é pública e
+conhecida, e tem 9 caracteres, abaixo do mínimo de 12 exigido no cadastro.
+
+### Testar a chamada de vídeo
+
+```bash
+pnpm --filter @meet/web test:e2e    # dois navegadores entram na mesma sala
+```
+
+Manualmente, precisa de **duas contas diferentes**: a `identity` do token é o id
+do usuário e o LiveKit exige identidade única por sala, então a mesma conta em
+duas janelas faz a segunda expulsar a primeira.
+
+### Criar outra conta
 
 ```bash
 curl -X POST http://localhost:3100/auth/register \
