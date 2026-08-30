@@ -68,7 +68,8 @@ entregável da Fatia 6.
 ## Comandos
 
 ```bash
-pnpm test        # suíte completa dos três pacotes
+pnpm test        # suíte completa dos três pacotes (não checa tipos)
+pnpm typecheck   # TypeScript strict — rode sempre; o Vitest não checa tipos
 pnpm build       # compila o monorepo
 pnpm typecheck   # TypeScript strict em tudo
 pnpm format      # Prettier
@@ -87,6 +88,9 @@ docker compose -f infra/docker-compose.yml down -v  # apaga o volume do Postgres
 API NestJS com ambiente validado na subida e `/health` que verifica de verdade
 as duas dependências.
 
+**Fatia 4 — Sala completa: concluída.** Controles de microfone, câmera, tela e
+sair; tela compartilhada com palco dedicado; chat; mão levantada e reações.
+
 **Fatia 3 — Entrar na sala: concluída.** Criação de sala, emissão do token de
 acesso ao SFU, pré-sala com escolha de câmera e microfone, e a chamada de vídeo
 funcionando. Provado por E2E com dois navegadores.
@@ -95,8 +99,9 @@ funcionando. Provado por E2E com dois navegadores.
 e logout, senhas com Argon2id, sessão em cookie `httpOnly` e guards de
 autenticação e papel. Tela de login no web.
 
-**Próxima — Fatia 4: sala completa.** Compartilhamento de tela, chat pelo data
-channel, controles de mídia e sair da sala.
+**Próxima — Fatia 5: painel de controle.** Webhooks do LiveKit, log
+append-only, projeções `MeetingSession`/`Participation` e as telas de salas
+ativas e histórico.
 
 ### Conta padrão
 
@@ -112,7 +117,7 @@ conhecida, e tem 9 caracteres, abaixo do mínimo de 12 exigido no cadastro.
 ### Testar a chamada de vídeo
 
 ```bash
-pnpm --filter @meet/web test:e2e    # dois navegadores entram na mesma sala
+pnpm --filter @meet/web test:e2e    # 4 testes: vídeo, chat, tela e mão levantada
 ```
 
 Manualmente, precisa de **duas contas diferentes**: a `identity` do token é o id
