@@ -60,21 +60,26 @@ export function SalaInterna({ slug, onSair }: Props): JSX.Element {
           <GradeDeVideo layout={layout} fixado={fixado} onFixar={setFixado} />
         </div>
 
-        <div className="py-3">
-          <Chat
-            aberto={chatAberto}
-            mensagens={chatMessages}
-            enviando={isSending}
-            onEnviar={send}
-            onFechar={() => setPainel('nenhum')}
-          />
-          <PainelDePessoas
-            aberto={painel === 'pessoas'}
-            onFechar={() => setPainel('nenhum')}
-            fixado={fixado}
-            onFixar={setFixado}
-          />
-        </div>
+        {/* flex + min-h-0: sem isso a aside fica do tamanho do conteúdo em vez
+            de acompanhar a altura da tela. Só existe quando há painel aberto —
+            um contêiner vazio ainda somaria o gap da linha. */}
+        {painel !== 'nenhum' && (
+          <div className="flex min-h-0 py-3">
+            <Chat
+              aberto={chatAberto}
+              mensagens={chatMessages}
+              enviando={isSending}
+              onEnviar={send}
+              onFechar={() => setPainel('nenhum')}
+            />
+            <PainelDePessoas
+              aberto={painel === 'pessoas'}
+              onFechar={() => setPainel('nenhum')}
+              fixado={fixado}
+              onFixar={setFixado}
+            />
+          </div>
+        )}
 
         <PreviaDeMensagem mensagem={previa} onAbrirChat={() => setPainel('chat')} />
       </div>

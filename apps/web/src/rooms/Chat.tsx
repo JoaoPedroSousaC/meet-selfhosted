@@ -41,7 +41,7 @@ export function Chat({ aberto, mensagens, enviando, onEnviar, onFechar }: Props)
   }
 
   return (
-    <aside className="flex w-full shrink-0 flex-col rounded-lg bg-white lg:w-80">
+    <aside className="flex h-full min-h-0 w-full shrink-0 flex-col rounded-lg bg-white lg:w-80">
       <header className="flex items-center justify-between border-b border-slate-200 px-4 py-3">
         <h2 className="text-base text-slate-800">Mensagens</h2>
         <button

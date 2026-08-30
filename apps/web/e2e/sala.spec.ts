@@ -115,6 +115,28 @@ test('a mensagem avisa quem está com o chat fechado', async ({ browser, request
   for (const c of contextos) await c.close();
 });
 
+test('os painéis laterais ocupam toda a área acima da barra', async ({ browser, request }) => {
+  // Antes da correção o painel tinha a altura do conteúdo — 217px numa tela de
+  // 720 — porque a aside não tinha regra de altura dentro de um contêiner bloco.
+  const { paginaA, contextos } = await abrirSalaComDuasPessoas(browser, request);
+
+  const alturaDaTela = paginaA.viewportSize()?.height ?? 0;
+  const barra = await paginaA.getByRole('contentinfo').boundingBox();
+  const disponivel = alturaDaTela - (barra?.height ?? 0);
+  expect(disponivel).toBeGreaterThan(0);
+
+  for (const painel of ['Abrir chat', 'Abrir pessoas'] as const) {
+    await paginaA.getByRole('button', { name: new RegExp(painel) }).click();
+
+    const caixa = await paginaA.getByRole('complementary').boundingBox();
+    expect(caixa).not.toBeNull();
+    // Tolerância para os 12px de respiro em cima e embaixo do contêiner.
+    expect(caixa?.height ?? 0).toBeGreaterThan(disponivel - 30);
+  }
+
+  for (const c of contextos) await c.close();
+});
+
 test('fixar alguém promove a pessoa ao palco', async ({ browser, request }) => {
   const { paginaA, paginaB, contextos } = await abrirSalaComDuasPessoas(browser, request);
   await expect(paginaA.getByTestId('tile-participante')).toHaveCount(2, { timeout: 45_000 });
