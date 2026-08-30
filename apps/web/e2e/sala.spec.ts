@@ -154,3 +154,40 @@ test('convidado recebe 404 em sala inexistente', async ({ browser }) => {
   await expect(pagina.getByText('Sala não encontrada')).toBeVisible({ timeout: 15_000 });
   await contexto.close();
 });
+
+test('a reunião aparece no painel e vira histórico', async ({ browser, request }) => {
+  const { paginaA, paginaB, slug, contextos } = await abrirSalaComDuasPessoas(browser, request);
+  await expect(paginaB.getByTestId('tile-participante')).toHaveCount(2, { timeout: 45_000 });
+
+  // O painel exige ADMIN; a conta anfitriã é admin.
+  await expect
+    .poll(
+      async () => {
+        const r = await paginaA.request.get('/api/admin/salas-ativas');
+        const salas = (await r.json()) as Array<{ nome: string; participantes: number }>;
+        return salas.find((s) => s.nome === slug)?.participantes ?? 0;
+      },
+      { timeout: 30_000 },
+    )
+    .toBe(2);
+
+  // Todo mundo sai: a reunião deve virar histórico fechado, com o pico gravado.
+  for (const c of contextos) await c.close();
+
+  const contextoAdmin = await browser.newContext();
+  const paginaAdmin = await contextoAdmin.newPage();
+  await entrarNaConta(paginaAdmin, ANFITRIAO);
+
+  await expect
+    .poll(
+      async () => {
+        const r = await paginaAdmin.request.get('/api/admin/historico');
+        const h = (await r.json()) as Array<{ sala: string; picoParticipantes: number }>;
+        return h.find((x) => x.sala === slug)?.picoParticipantes ?? 0;
+      },
+      { timeout: 60_000 },
+    )
+    .toBe(2);
+
+  await contextoAdmin.close();
+});
