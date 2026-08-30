@@ -24,3 +24,9 @@ keys:
 
 logging:
   level: info
+
+webhook:
+  api_key: devkey
+  urls:
+    # host.docker.internal: o LiveKit roda em container e a API roda no host.
+    - http://host.docker.internal:3100/webhooks/livekit

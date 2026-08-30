@@ -1,6 +1,13 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { AccessToken, RoomServiceClient, type Room } from 'livekit-server-sdk';
+import {
+  AccessToken,
+  RoomServiceClient,
+  WebhookReceiver,
+  type Room,
+  type WebhookEvent,
+} from 'livekit-server-sdk';
+import type { ParticipantInfo } from '@livekit/protocol';
 
 @Injectable()
 export class LivekitService {
@@ -11,6 +18,7 @@ export class LivekitService {
   readonly wsUrl: string;
   private readonly apiKey: string;
   private readonly apiSecret: string;
+  private readonly receptor: WebhookReceiver;
 
   constructor(config: ConfigService) {
     this.wsUrl = config.getOrThrow<string>('LIVEKIT_URL');
@@ -23,6 +31,26 @@ export class LivekitService {
       this.apiKey,
       this.apiSecret,
     );
+    this.receptor = new WebhookReceiver(this.apiKey, this.apiSecret);
+  }
+
+  listParticipants(sala: string): Promise<ParticipantInfo[]> {
+    return this.client.listParticipants(sala);
+  }
+
+  /**
+   * Valida a assinatura e devolve o evento. O corpo precisa ser a string crua:
+   * a assinatura cobre os bytes exatos, então JSON já parseado não confere.
+   */
+  async receberWebhook(
+    corpoCru: string,
+    authHeader: string | undefined,
+  ): Promise<WebhookEvent> {
+    try {
+      return await this.receptor.receive(corpoCru, authHeader);
+    } catch (erro) {
+      throw new UnauthorizedException(`Webhook rejeitado: ${(erro as Error).message}`);
+    }
   }
 
   /** Cria a sala no SFU. auto_create é false, então toda sala nasce aqui. */
