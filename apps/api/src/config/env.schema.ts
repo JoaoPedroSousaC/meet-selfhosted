@@ -7,6 +7,8 @@ export const envSchema = z.object({
   LIVEKIT_API_SECRET: z
     .string()
     .min(32, 'LIVEKIT_API_SECRET precisa ter ao menos 32 caracteres'),
+  JWT_SECRET: z.string().min(32, 'JWT_SECRET precisa ter ao menos 32 caracteres'),
+  SESSION_TTL_HOURS: z.coerce.number().int().positive().default(12),
   PORT: z.coerce.number().int().positive().default(3000),
 });
 

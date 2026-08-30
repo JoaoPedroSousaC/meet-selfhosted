@@ -1,4 +1,5 @@
 import { INestApplication } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { AuthController } from './auth.controller';
@@ -6,13 +7,17 @@ import { AuthService } from './auth.service';
 
 describe('POST /auth/register', () => {
   let app: INestApplication;
-  const authService = { register: jest.fn() };
+  const authService = { register: jest.fn(), login: jest.fn() };
 
   beforeEach(async () => {
     authService.register.mockReset();
+    authService.login.mockReset();
     const moduleRef = await Test.createTestingModule({
       controllers: [AuthController],
-      providers: [{ provide: AuthService, useValue: authService }],
+      providers: [
+        { provide: AuthService, useValue: authService },
+        { provide: ConfigService, useValue: { getOrThrow: () => 12 } },
+      ],
     }).compile();
     app = moduleRef.createNestApplication();
     await app.init();
@@ -62,5 +67,63 @@ describe('POST /auth/register', () => {
     const { ConflictException } = await import('@nestjs/common');
     authService.register.mockRejectedValue(new ConflictException('Email já cadastrado'));
     await request(app.getHttpServer()).post('/auth/register').send(valido).expect(409);
+  });
+});
+
+describe('POST /auth/login', () => {
+  let app: INestApplication;
+  const authService = { register: jest.fn(), login: jest.fn() };
+
+  beforeEach(async () => {
+    authService.login.mockReset();
+    const moduleRef = await Test.createTestingModule({
+      controllers: [AuthController],
+      providers: [
+        { provide: AuthService, useValue: authService },
+        { provide: ConfigService, useValue: { getOrThrow: () => 12 } },
+      ],
+    }).compile();
+    app = moduleRef.createNestApplication();
+    await app.init();
+  });
+
+  afterEach(async () => {
+    await app.close();
+  });
+
+  it('devolve o usuário e grava o cookie de sessão httpOnly', async () => {
+    authService.login.mockResolvedValue({
+      user: { id: 'u1', email: 'joao@empresa.com', name: 'João', role: 'USER' },
+      token: 'jwt-assinado',
+    });
+
+    const res = await request(app.getHttpServer())
+      .post('/auth/login')
+      .send({ email: 'joao@empresa.com', password: 'senha-secreta-123' })
+      .expect(200);
+
+    expect(res.body).toEqual({
+      id: 'u1',
+      email: 'joao@empresa.com',
+      name: 'João',
+      role: 'USER',
+    });
+
+    // O token nunca aparece no corpo — so no cookie.
+    expect(JSON.stringify(res.body)).not.toContain('jwt-assinado');
+
+    const cookie = (res.headers['set-cookie'] as unknown as string[])[0] as string;
+    expect(cookie).toContain('meet_session=jwt-assinado');
+    expect(cookie).toContain('HttpOnly');
+    expect(cookie).toContain('SameSite=Strict');
+  });
+
+  it('responde 401 para credencial invalida', async () => {
+    const { UnauthorizedException } = await import('@nestjs/common');
+    authService.login.mockRejectedValue(new UnauthorizedException('Credenciais inválidas'));
+    await request(app.getHttpServer())
+      .post('/auth/login')
+      .send({ email: 'joao@empresa.com', password: 'errada' })
+      .expect(401);
   });
 });
