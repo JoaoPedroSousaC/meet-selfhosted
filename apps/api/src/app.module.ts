@@ -5,6 +5,7 @@ import { validateEnv } from './config/env.schema';
 import { HealthController } from './health/health.controller';
 import { LivekitModule } from './livekit/livekit.module';
 import { PrismaModule } from './prisma/prisma.module';
+import { RoomsModule } from './rooms/rooms.module';
 import { UsersModule } from './users/users.module';
 
 @Module({
@@ -14,6 +15,7 @@ import { UsersModule } from './users/users.module';
     LivekitModule,
     UsersModule,
     AuthModule,
+    RoomsModule,
   ],
   controllers: [HealthController],
 })

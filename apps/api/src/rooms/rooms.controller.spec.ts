@@ -1,0 +1,179 @@
+import { INestApplication } from '@nestjs/common';
+import { JwtModule, JwtService } from '@nestjs/jwt';
+import { Test } from '@nestjs/testing';
+import cookieParser from 'cookie-parser';
+import request from 'supertest';
+import { RoomsController } from './rooms.controller';
+import { RoomsService } from './rooms.service';
+import { UsersService } from '../users/users.service';
+import { LivekitService } from '../livekit/livekit.service';
+import { SESSION_COOKIE } from '../auth/session';
+
+const SEGREDO = 'segredo-de-teste-com-mais-de-32-caracteres';
+
+describe('RoomsController', () => {
+  let app: INestApplication;
+  let jwt: JwtService;
+  const rooms = { create: jest.fn(), listMine: jest.fn(), findBySlug: jest.fn() };
+  const users = { findSafeById: jest.fn() };
+  const livekit = { issueAccessToken: jest.fn(), wsUrl: 'ws://localhost:7880' };
+
+  beforeEach(async () => {
+    rooms.create.mockReset();
+    rooms.listMine.mockReset();
+    rooms.findBySlug.mockReset();
+    users.findSafeById.mockReset();
+    livekit.issueAccessToken.mockReset();
+    const moduleRef = await Test.createTestingModule({
+      imports: [JwtModule.register({ secret: SEGREDO })],
+      controllers: [RoomsController],
+      providers: [
+        { provide: RoomsService, useValue: rooms },
+        { provide: UsersService, useValue: users },
+        { provide: LivekitService, useValue: livekit },
+      ],
+    }).compile();
+    app = moduleRef.createNestApplication();
+    app.use(cookieParser());
+    await app.init();
+    jwt = moduleRef.get(JwtService);
+  });
+
+  afterEach(async () => {
+    await app.close();
+  });
+
+  function sessao(): string {
+    return `${SESSION_COOKIE}=${jwt.sign({ sub: 'u1', role: 'USER' })}`;
+  }
+
+  it('recusa criar sala sem sessão', async () => {
+    await request(app.getHttpServer()).post('/rooms').send({ name: 'Daily' }).expect(401);
+    expect(rooms.create).not.toHaveBeenCalled();
+  });
+
+  it('cria a sala em nome do usuário da sessão', async () => {
+    rooms.create.mockResolvedValue({
+      id: 'r1',
+      slug: 'abc-defg-hij',
+      name: 'Daily',
+      createdAt: '2026-08-30T12:00:00.000Z',
+    });
+
+    const res = await request(app.getHttpServer())
+      .post('/rooms')
+      .set('Cookie', sessao())
+      .send({ name: 'Daily' })
+      .expect(201);
+
+    expect(res.body.slug).toBe('abc-defg-hij');
+    expect(rooms.create).toHaveBeenCalledWith('u1', 'Daily');
+  });
+
+  it('rejeita nome vazio com 400', async () => {
+    await request(app.getHttpServer())
+      .post('/rooms')
+      .set('Cookie', sessao())
+      .send({ name: '' })
+      .expect(400);
+    expect(rooms.create).not.toHaveBeenCalled();
+  });
+
+  it('lista apenas as salas do usuário da sessão', async () => {
+    rooms.listMine.mockResolvedValue([]);
+    await request(app.getHttpServer()).get('/rooms').set('Cookie', sessao()).expect(200);
+    expect(rooms.listMine).toHaveBeenCalledWith('u1');
+  });
+});
+
+describe('POST /rooms/:slug/token', () => {
+  let app: INestApplication;
+  let jwt: JwtService;
+  const rooms = { create: jest.fn(), listMine: jest.fn(), findBySlug: jest.fn() };
+  const users = { findSafeById: jest.fn() };
+  const livekit = {
+    issueAccessToken: jest.fn(),
+    createRoom: jest.fn().mockResolvedValue(undefined),
+    wsUrl: 'ws://localhost:7880',
+  };
+
+  beforeEach(async () => {
+    rooms.findBySlug.mockReset();
+    users.findSafeById.mockReset();
+    livekit.issueAccessToken.mockReset();
+    const moduleRef = await Test.createTestingModule({
+      imports: [JwtModule.register({ secret: SEGREDO })],
+      controllers: [RoomsController],
+      providers: [
+        { provide: RoomsService, useValue: rooms },
+        { provide: UsersService, useValue: users },
+        { provide: LivekitService, useValue: livekit },
+      ],
+    }).compile();
+    app = moduleRef.createNestApplication();
+    app.use(cookieParser());
+    await app.init();
+    jwt = moduleRef.get(JwtService);
+  });
+
+  afterEach(async () => {
+    await app.close();
+  });
+
+  function sessao(): string {
+    return `${SESSION_COOKIE}=${jwt.sign({ sub: 'u1', role: 'USER' })}`;
+  }
+
+  it('recusa sem sessão', async () => {
+    await request(app.getHttpServer()).post('/rooms/abc-defg-hij/token').expect(401);
+  });
+
+  it('responde 404 quando a sala não existe', async () => {
+    rooms.findBySlug.mockResolvedValue(null);
+    await request(app.getHttpServer())
+      .post('/rooms/nao-existe-ok/token')
+      .set('Cookie', sessao())
+      .expect(404);
+  });
+
+  it('devolve token e wsUrl, e nunca a api secret', async () => {
+    rooms.findBySlug.mockResolvedValue({ id: 'r1', slug: 'abc-defg-hij', name: 'Daily' });
+    users.findSafeById.mockResolvedValue({
+      id: 'u1',
+      email: 'joao@empresa.com',
+      name: 'João',
+      role: 'USER',
+    });
+    livekit.issueAccessToken.mockResolvedValue('jwt-do-livekit');
+
+    const res = await request(app.getHttpServer())
+      .post('/rooms/abc-defg-hij/token')
+      .set('Cookie', sessao())
+      .expect(200);
+
+    expect(res.body).toEqual({ token: 'jwt-do-livekit', wsUrl: 'ws://localhost:7880' });
+    expect(JSON.stringify(res.body)).not.toContain('devsecret');
+
+    // identity e o id do usuario, nunca um nome digitado: e o que torna o
+    // log da fatia 5 rastreavel a uma pessoa real.
+    expect(livekit.issueAccessToken).toHaveBeenCalledWith({
+      identity: 'u1',
+      name: 'João',
+      room: 'abc-defg-hij',
+    });
+  });
+
+  it('garante a sala no SFU antes de emitir o token', async () => {
+    // O SFU apaga salas vazias; sem recriar, um link antigo nunca abriria.
+    rooms.findBySlug.mockResolvedValue({ id: 'r1', slug: 'abc-defg-hij', name: 'Daily' });
+    users.findSafeById.mockResolvedValue({ id: 'u1', name: 'João', email: 'a@b.c', role: 'USER' });
+    livekit.issueAccessToken.mockResolvedValue('jwt');
+
+    await request(app.getHttpServer())
+      .post('/rooms/abc-defg-hij/token')
+      .set('Cookie', sessao())
+      .expect(200);
+
+    expect(livekit.createRoom).toHaveBeenCalledWith('abc-defg-hij', 25);
+  });
+});

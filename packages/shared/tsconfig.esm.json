@@ -1,0 +1,12 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    // Build ESM para o bundle do navegador. Sem ele o Rollup falha com
+    // "isValidRoomSlug is not exported by dist/index.js" ao tentar fazer
+    // named import de um modulo CommonJS.
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "declaration": false,
+    "outDir": "./dist/esm"
+  }
+}

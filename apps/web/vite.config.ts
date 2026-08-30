@@ -18,5 +18,7 @@ export default defineConfig({
     environment: 'jsdom',
     globals: true,
     setupFiles: ['./src/test-setup.ts'],
+    // Sem isto o Vitest tentaria rodar os testes do Playwright em e2e/.
+    include: ['src/**/*.{test,spec}.{ts,tsx}'],
   },
 });
