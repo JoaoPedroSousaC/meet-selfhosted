@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type APIRequestContext, type Browser, type BrowserContext, type Page } from '@playwright/test';
 
 // Duas contas distintas, e não a mesma em duas janelas: a identity do token é
 // o User.id, e o LiveKit exige identidade única por sala — entrar duas vezes
@@ -21,7 +21,17 @@ async function entrarNaConta(
   await expect(page.getByLabel('Nome da sala')).toBeVisible();
 }
 
-test('duas pessoas na mesma sala se veem', async ({ browser, request }) => {
+type SalaAberta = {
+  paginaA: Page;
+  paginaB: Page;
+  slug: string;
+  contextos: BrowserContext[];
+};
+
+async function abrirSalaComDuasPessoas(
+  browser: Browser,
+  request: APIRequestContext,
+): Promise<SalaAberta> {
   // Idempotente: 409 significa que a conta já existe de uma execução anterior.
   await request.post('/api/auth/register', { data: CONVIDADO, failOnStatusCode: false });
 
@@ -30,21 +40,24 @@ test('duas pessoas na mesma sala se veem', async ({ browser, request }) => {
   const paginaA = await contextoA.newPage();
   const paginaB = await contextoB.newPage();
 
-  // O anfitrião cria a sala e entra.
   await entrarNaConta(paginaA, ANFITRIAO);
   await paginaA.getByLabel('Nome da sala').fill('E2E');
   await paginaA.getByRole('button', { name: 'Criar sala' }).click();
   await paginaA.waitForURL(/\/sala\/[a-z]{3}-[a-z]{4}-[a-z]{3}/);
 
   const slug = paginaA.url().split('/sala/')[1] ?? '';
-  expect(slug).toMatch(/^[a-z]{3}-[a-z]{4}-[a-z]{3}$/);
-
   await paginaA.getByRole('button', { name: 'Entrar na sala' }).click();
 
-  // O convidado entra na mesma sala pelo código.
   await entrarNaConta(paginaB, CONVIDADO);
   await paginaB.goto(`/sala/${slug}`);
   await paginaB.getByRole('button', { name: 'Entrar na sala' }).click();
+
+  return { paginaA, paginaB, slug, contextos: [contextoA, contextoB] };
+}
+
+test('duas pessoas na mesma sala se veem', async ({ browser, request }) => {
+  const { paginaA, paginaB, slug, contextos } = await abrirSalaComDuasPessoas(browser, request);
+  expect(slug).toMatch(/^[a-z]{3}-[a-z]{4}-[a-z]{3}$/);
 
   // Cada lado precisa ver dois tiles: o próprio e o do outro. Se o SFU não
   // estivesse roteando, cada um veria apenas um.
@@ -63,6 +76,41 @@ test('duas pessoas na mesma sala se veem', async ({ browser, request }) => {
     )
     .toBeGreaterThan(0);
 
-  await contextoA.close();
-  await contextoB.close();
+  for (const c of contextos) await c.close();
+});
+
+test('a mensagem de um chega ao outro', async ({ browser, request }) => {
+  const { paginaA, paginaB, contextos } = await abrirSalaComDuasPessoas(browser, request);
+
+  await paginaA.getByRole('button', { name: 'Abrir chat' }).click();
+  await paginaB.getByRole('button', { name: 'Abrir chat' }).click();
+
+  await paginaA.getByLabel('Mensagem').fill('mensagem de teste');
+  await paginaA.getByRole('button', { name: 'Enviar' }).click();
+
+  await expect(paginaB.getByText('mensagem de teste')).toBeVisible({ timeout: 20_000 });
+
+  for (const c of contextos) await c.close();
+});
+
+test('a tela compartilhada vira palco para o outro', async ({ browser, request }) => {
+  const { paginaA, paginaB, contextos } = await abrirSalaComDuasPessoas(browser, request);
+
+  await paginaA.getByRole('button', { name: 'Compartilhar tela' }).click();
+
+  await expect(paginaB.getByTestId('palco')).toBeVisible({ timeout: 30_000 });
+  await expect(paginaB.getByText(/está compartilhando a tela/)).toBeVisible();
+
+  for (const c of contextos) await c.close();
+});
+
+test('a mão levantada aparece para o outro', async ({ browser, request }) => {
+  const { paginaA, paginaB, contextos } = await abrirSalaComDuasPessoas(browser, request);
+
+  await expect(paginaB.getByTestId('tile-participante')).toHaveCount(2, { timeout: 45_000 });
+  await paginaA.getByRole('button', { name: 'Levantar a mão' }).click();
+
+  await expect(paginaB.getByLabel(/levantou a mão/)).toBeVisible({ timeout: 20_000 });
+
+  for (const c of contextos) await c.close();
 });

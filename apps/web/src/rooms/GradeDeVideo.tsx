@@ -1,9 +1,11 @@
 import type { JSX } from 'react';
 import { Track } from 'livekit-client';
-import { useTracks, VideoTrack } from '@livekit/components-react';
+import { isTrackReference, useTracks, VideoTrack } from '@livekit/components-react';
 import { maoEstaLevantada } from './reacoes';
 
-type TrackRef = Parameters<typeof VideoTrack>[0]['trackRef'];
+// Referência com track de verdade. useTracks devolve também placeholders —
+// participantes sem nada publicado — e o VideoTrack não sabe renderizá-los.
+type TrackRef = Extract<ReturnType<typeof useTracks>[number], { publication: unknown }>;
 
 function nomeDe(ref: TrackRef): string {
   return ref.participant.name || ref.participant.identity;
@@ -39,8 +41,10 @@ export function GradeDeVideo(): JSX.Element {
     return <p className="p-8 text-slate-400">Ninguém com câmera ligada ainda.</p>;
   }
 
-  const cameras = tracks.filter((t) => t.source === Track.Source.Camera);
-  const tela = tracks.find((t) => t.source === Track.Source.ScreenShare);
+  // Descartar placeholders: só referências com track publicada são renderizáveis.
+  const publicadas = tracks.filter(isTrackReference);
+  const cameras = publicadas.filter((t) => t.source === Track.Source.Camera);
+  const tela = publicadas.find((t) => t.source === Track.Source.ScreenShare);
 
   // Sem tela compartilhada: grade simples.
   if (!tela) {
