@@ -1,7 +1,9 @@
 import { useMemo, useState, type JSX } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { LiveKitRoom, RoomAudioRenderer } from '@livekit/components-react';
-import { pedirToken, type ConexaoSala } from './api';
+import { pedirToken, pedirTokenDeConvidado, type ConexaoSala } from './api';
+import { useAuth } from '../auth/AuthContext';
+import { EntradaDeConvidado } from './EntradaDeConvidado';
 import { PreSala, type DispositivosEscolhidos } from './PreSala';
 import { GradeDeVideo } from './GradeDeVideo';
 import { BarraDeControles } from './BarraDeControles';
@@ -10,6 +12,8 @@ import { Chat } from './Chat';
 export function SalaPage(): JSX.Element {
   const { slug = '' } = useParams();
   const navigate = useNavigate();
+  const { user, loading: carregandoSessao } = useAuth();
+  const [nomeDeConvidado, setNomeDeConvidado] = useState<string | null>(null);
   const [conexao, setConexao] = useState<ConexaoSala | null>(null);
   const [dispositivos, setDispositivos] = useState<DispositivosEscolhidos | null>(null);
   const [erro, setErro] = useState<string | null>(null);
@@ -33,10 +37,23 @@ export function SalaPage(): JSX.Element {
     [dispositivos?.videoDeviceId, dispositivos?.audioDeviceId],
   );
 
+  /**
+   * O convidado pede o token já ao informar o nome, e não depois da pré-sala:
+   * assim uma sala inexistente falha na hora, em vez de só depois da pessoa
+   * ter escolhido câmera e microfone à toa.
+   */
+  async function entrarComoConvidado(nome: string): Promise<void> {
+    const recebida = await pedirTokenDeConvidado(slug, nome);
+    setNomeDeConvidado(nome);
+    setConexao(recebida);
+  }
+
   async function entrar(escolhidos: DispositivosEscolhidos): Promise<void> {
     setErro(null);
     try {
-      const recebida = await pedirToken(slug);
+      // O convidado já obteve o token ao se identificar; quem tem conta o pede
+      // agora, com a identity vinda da sessão.
+      const recebida = conexao ?? (await pedirToken(slug));
       setDispositivos(escolhidos);
       setConexao(recebida);
     } catch (e) {
@@ -49,6 +66,17 @@ export function SalaPage(): JSX.Element {
       <main className="mx-auto max-w-md p-8">
         <p className="text-red-600">{erro}</p>
       </main>
+    );
+  }
+
+  if (carregandoSessao) {
+    return <p className="p-8 text-slate-500">Carregando…</p>;
+  }
+
+  // Sem conta, o primeiro passo é dizer o nome. Só depois vem a pré-sala.
+  if (!user && nomeDeConvidado === null) {
+    return (
+      <EntradaDeConvidado nomeDaSala={slug} onEntrar={entrarComoConvidado} />
     );
   }
 

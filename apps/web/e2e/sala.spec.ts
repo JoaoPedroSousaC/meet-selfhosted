@@ -114,3 +114,43 @@ test('a mão levantada aparece para o outro', async ({ browser, request }) => {
 
   for (const c of contextos) await c.close();
 });
+
+test('convidado sem conta entra só com o nome', async ({ browser, request }) => {
+  // O anfitrião cria a sala.
+  const contextoA = await browser.newContext({ permissions: ['camera', 'microphone'] });
+  const paginaA = await contextoA.newPage();
+  await entrarNaConta(paginaA, ANFITRIAO);
+  await paginaA.getByLabel('Nome da sala').fill('Convidado');
+  await paginaA.getByRole('button', { name: 'Criar sala' }).click();
+  await paginaA.waitForURL(/\/sala\/[a-z]{3}-[a-z]{4}-[a-z]{3}/);
+  const slug = paginaA.url().split('/sala/')[1] ?? '';
+  await paginaA.getByRole('button', { name: 'Entrar na sala' }).click();
+
+  // O convidado abre o link sem nunca ter feito login.
+  const contextoB = await browser.newContext({ permissions: ['camera', 'microphone'] });
+  const paginaB = await contextoB.newPage();
+  await paginaB.goto(`/sala/${slug}`);
+
+  await paginaB.getByLabel('Seu nome').fill('Visitante');
+  await paginaB.getByRole('button', { name: 'Entrar' }).click();
+  await paginaB.getByRole('button', { name: 'Entrar na sala' }).click();
+
+  // Os dois se veem, e o anfitrião vê o nome digitado pelo convidado.
+  await expect(paginaB.getByTestId('tile-participante')).toHaveCount(2, { timeout: 45_000 });
+  await expect(paginaA.getByText('Visitante')).toBeVisible({ timeout: 30_000 });
+
+  await contextoA.close();
+  await contextoB.close();
+});
+
+test('convidado recebe 404 em sala inexistente', async ({ browser }) => {
+  const contexto = await browser.newContext();
+  const pagina = await contexto.newPage();
+  await pagina.goto('/sala/aaa-bbbb-ccc');
+
+  await pagina.getByLabel('Seu nome').fill('Visitante');
+  await pagina.getByRole('button', { name: 'Entrar' }).click();
+
+  await expect(pagina.getByText('Sala não encontrada')).toBeVisible({ timeout: 15_000 });
+  await contexto.close();
+});
