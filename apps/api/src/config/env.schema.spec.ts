@@ -5,6 +5,7 @@ const valid = {
   LIVEKIT_URL: 'ws://localhost:7880',
   LIVEKIT_API_KEY: 'devkey',
   LIVEKIT_API_SECRET: 'devsecretdevsecretdevsecretdevsecret',
+  JWT_SECRET: 'devjwtsecretdevjwtsecretdevjwtsecret',
   PORT: '3000',
 };
 
