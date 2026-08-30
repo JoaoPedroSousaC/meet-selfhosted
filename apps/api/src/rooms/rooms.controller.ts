@@ -10,6 +10,7 @@ import {
   UnauthorizedException,
   UseGuards,
 } from '@nestjs/common';
+import { identityDeConvidado } from '@meet/shared';
 import { CurrentUser } from '../auth/current-user.decorator';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import type { JwtPayload } from '../auth/session';
@@ -17,10 +18,10 @@ import { ZodValidationPipe } from '../common/zod-validation.pipe';
 import { LivekitService } from '../livekit/livekit.service';
 import { UsersService } from '../users/users.service';
 import { createRoomSchema, type CreateRoomDto } from './dto/create-room.dto';
+import { guestTokenSchema, type GuestTokenDto } from './dto/guest-token.dto';
 import { MAX_PARTICIPANTS, RoomsService, type RoomView } from './rooms.service';
 
 @Controller('rooms')
-@UseGuards(JwtAuthGuard)
 export class RoomsController {
   constructor(
     private readonly rooms: RoomsService,
@@ -29,6 +30,7 @@ export class RoomsController {
   ) {}
 
   @Post()
+  @UseGuards(JwtAuthGuard)
   // Pipe no parâmetro, não com @UsePipes no método: @UsePipes aplica o pipe a
   // TODOS os argumentos, e o @CurrentUser seria validado contra o schema do body.
   create(
@@ -39,11 +41,13 @@ export class RoomsController {
   }
 
   @Get()
+  @UseGuards(JwtAuthGuard)
   listMine(@CurrentUser() atual: JwtPayload): Promise<RoomView[]> {
     return this.rooms.listMine(atual.sub);
   }
 
   @Post(':slug/token')
+  @UseGuards(JwtAuthGuard)
   @HttpCode(HttpStatus.OK)
   async token(
     @CurrentUser() atual: JwtPayload,
@@ -66,6 +70,35 @@ export class RoomsController {
     const token = await this.livekit.issueAccessToken({
       identity: user.id,
       name: user.name,
+      room: sala.slug,
+    });
+    return { token, wsUrl: this.livekit.wsUrl };
+  }
+
+  /**
+   * Entrada sem conta: a pessoa só digita o nome. A identity recebe o prefixo
+   * de convidado, e é nova a cada entrada — o LiveKit exige identity única por
+   * sala, e reaproveitá-la expulsaria quem já estivesse dentro.
+   *
+   * O nome é auto-declarado, não autenticado. O painel de auditoria precisa
+   * exibir isso; caso contrário o histórico afirma mais do que sabe.
+   */
+  @Post(':slug/guest-token')
+  @HttpCode(HttpStatus.OK)
+  async guestToken(
+    @Param('slug') slug: string,
+    @Body(new ZodValidationPipe(guestTokenSchema)) dados: GuestTokenDto,
+  ): Promise<{ token: string; wsUrl: string }> {
+    const sala = await this.rooms.findBySlug(slug);
+    if (!sala) {
+      throw new NotFoundException('Sala não encontrada');
+    }
+
+    await this.livekit.createRoom(sala.slug, MAX_PARTICIPANTS);
+
+    const token = await this.livekit.issueAccessToken({
+      identity: identityDeConvidado(),
+      name: dados.name,
       room: sala.slug,
     });
     return { token, wsUrl: this.livekit.wsUrl };

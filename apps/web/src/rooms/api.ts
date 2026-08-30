@@ -40,3 +40,14 @@ export async function pedirToken(slug: string): Promise<ConexaoSala> {
   if (!res.ok) return erro(res);
   return (await res.json()) as ConexaoSala;
 }
+
+/** Entrada sem conta: o nome é auto-declarado e o backend marca a identity. */
+export async function pedirTokenDeConvidado(slug: string, name: string): Promise<ConexaoSala> {
+  const res = await fetch(`/api/rooms/${slug}/guest-token`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name }),
+  });
+  if (!res.ok) return erro(res);
+  return (await res.json()) as ConexaoSala;
+}

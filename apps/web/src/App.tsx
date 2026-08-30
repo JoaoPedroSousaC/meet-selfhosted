@@ -47,15 +47,18 @@ function Home(): JSX.Element {
   );
 }
 
-function Conteudo(): JSX.Element {
+function Inicio(): JSX.Element {
   const { user, loading, login } = useAuth();
-
   if (loading) return <p className="p-8 text-slate-500">Carregando…</p>;
   if (!user) return <LoginPage onLogin={login} />;
+  return <Home />;
+}
 
+function Conteudo(): JSX.Element {
   return (
     <Routes>
-      <Route path="/" element={<Home />} />
+      <Route path="/" element={<Inicio />} />
+      {/* A sala não exige sessão: quem tem o link entra digitando o nome. */}
       <Route path="/sala/:slug" element={<SalaPage />} />
     </Routes>
   );

@@ -177,3 +177,101 @@ describe('POST /rooms/:slug/token', () => {
     expect(livekit.createRoom).toHaveBeenCalledWith('abc-defg-hij', 25);
   });
 });
+
+describe('POST /rooms/:slug/guest-token', () => {
+  let app: INestApplication;
+  const rooms = { create: jest.fn(), listMine: jest.fn(), findBySlug: jest.fn() };
+  const users = { findSafeById: jest.fn() };
+  const livekit = {
+    issueAccessToken: jest.fn(),
+    createRoom: jest.fn().mockResolvedValue(undefined),
+    wsUrl: 'ws://localhost:7880',
+  };
+
+  beforeEach(async () => {
+    rooms.findBySlug.mockReset();
+    livekit.issueAccessToken.mockReset();
+    livekit.createRoom.mockClear();
+    const moduleRef = await Test.createTestingModule({
+      imports: [JwtModule.register({ secret: SEGREDO })],
+      controllers: [RoomsController],
+      providers: [
+        { provide: RoomsService, useValue: rooms },
+        { provide: UsersService, useValue: users },
+        { provide: LivekitService, useValue: livekit },
+      ],
+    }).compile();
+    app = moduleRef.createNestApplication();
+    app.use(cookieParser());
+    await app.init();
+  });
+
+  afterEach(async () => {
+    await app.close();
+  });
+
+  it('deixa entrar sem sessão, só com o nome', async () => {
+    rooms.findBySlug.mockResolvedValue({ id: 'r1', slug: 'abc-defg-hij', name: 'Daily' });
+    livekit.issueAccessToken.mockResolvedValue('jwt-de-convidado');
+
+    const res = await request(app.getHttpServer())
+      .post('/rooms/abc-defg-hij/guest-token')
+      .send({ name: 'Visitante' })
+      .expect(200);
+
+    expect(res.body).toEqual({ token: 'jwt-de-convidado', wsUrl: 'ws://localhost:7880' });
+  });
+
+  it('marca a identity com o prefixo de convidado', async () => {
+    // É o que permite ao painel distinguir convidado de usuário verificado.
+    rooms.findBySlug.mockResolvedValue({ id: 'r1', slug: 'abc-defg-hij', name: 'Daily' });
+    livekit.issueAccessToken.mockResolvedValue('jwt');
+
+    await request(app.getHttpServer())
+      .post('/rooms/abc-defg-hij/guest-token')
+      .send({ name: 'Visitante' })
+      .expect(200);
+
+    const argumentos = livekit.issueAccessToken.mock.calls[0]?.[0] as {
+      identity: string;
+      name: string;
+    };
+    expect(argumentos.identity.startsWith('guest:')).toBe(true);
+    expect(argumentos.name).toBe('Visitante');
+  });
+
+  it('gera identity diferente a cada entrada', async () => {
+    // O LiveKit exige identity única por sala; reaproveitar expulsaria o outro.
+    rooms.findBySlug.mockResolvedValue({ id: 'r1', slug: 'abc-defg-hij', name: 'Daily' });
+    livekit.issueAccessToken.mockResolvedValue('jwt');
+
+    for (const nome of ['A', 'B']) {
+      await request(app.getHttpServer())
+        .post('/rooms/abc-defg-hij/guest-token')
+        .send({ name: nome })
+        .expect(200);
+    }
+
+    const [primeira, segunda] = livekit.issueAccessToken.mock.calls.map(
+      (c) => (c[0] as { identity: string }).identity,
+    );
+    expect(primeira).not.toBe(segunda);
+  });
+
+  it('responde 404 para sala inexistente', async () => {
+    rooms.findBySlug.mockResolvedValue(null);
+    await request(app.getHttpServer())
+      .post('/rooms/aaa-bbbb-ccc/guest-token')
+      .send({ name: 'Visitante' })
+      .expect(404);
+  });
+
+  it('rejeita nome vazio com 400', async () => {
+    rooms.findBySlug.mockResolvedValue({ id: 'r1', slug: 'abc-defg-hij', name: 'Daily' });
+    await request(app.getHttpServer())
+      .post('/rooms/abc-defg-hij/guest-token')
+      .send({ name: '   ' })
+      .expect(400);
+    expect(livekit.issueAccessToken).not.toHaveBeenCalled();
+  });
+});

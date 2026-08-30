@@ -1,4 +1,5 @@
 import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -33,6 +34,12 @@ vi.mock('@livekit/components-react', () => ({
   useDataChannel: () => ({ send: vi.fn() }),
 }));
 
+const sessao = { user: null as { id: string; name: string } | null, loading: false };
+
+vi.mock('../auth/AuthContext', () => ({
+  useAuth: () => sessao,
+}));
+
 function renderizar(): void {
   render(
     <MemoryRouter initialEntries={['/sala/abc-defg-hij']}>
@@ -44,6 +51,8 @@ function renderizar(): void {
 }
 
 beforeEach(() => {
+  sessao.user = { id: 'u1', name: 'Ana' };
+  sessao.loading = false;
   Object.defineProperty(navigator, 'mediaDevices', {
     configurable: true,
     value: {
@@ -85,6 +94,55 @@ describe('SalaPage', () => {
 
     const sala = await screen.findByTestId('livekit-room');
     expect(sala).toHaveAttribute('data-token', 'jwt-do-livekit');
+    vi.unstubAllGlobals();
+  });
+
+  it('pede o nome quando não há sessão', async () => {
+    // Entrada por link: sem conta, o primeiro passo é dizer quem é.
+    sessao.user = null;
+    renderizar();
+    expect(await screen.findByLabelText('Seu nome')).toBeInTheDocument();
+  });
+
+  it('convidado segue para a pré-sala depois de informar o nome', async () => {
+    sessao.user = null;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        ok: true,
+        status: 200,
+        json: () => Promise.resolve({ token: 'jwt-de-convidado', wsUrl: 'ws://localhost:7880' }),
+      }),
+    );
+    renderizar();
+
+    const campo = await screen.findByLabelText('Seu nome');
+    await userEvent.type(campo, 'Visitante');
+    await userEvent.click(screen.getByRole('button', { name: 'Entrar' }));
+
+    expect(
+      await screen.findByRole('button', { name: 'Entrar só para assistir' }),
+    ).toBeInTheDocument();
+    vi.unstubAllGlobals();
+  });
+
+  it('convidado vê o erro na hora quando a sala não existe', async () => {
+    // Sem isto, a pessoa só descobriria depois de configurar câmera e microfone.
+    sessao.user = null;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        ok: false,
+        status: 404,
+        json: () => Promise.resolve({ message: 'Sala não encontrada' }),
+      }),
+    );
+    renderizar();
+
+    await userEvent.type(await screen.findByLabelText('Seu nome'), 'Visitante');
+    await userEvent.click(screen.getByRole('button', { name: 'Entrar' }));
+
+    expect(await screen.findByText('Sala não encontrada')).toBeInTheDocument();
     vi.unstubAllGlobals();
   });
 });
