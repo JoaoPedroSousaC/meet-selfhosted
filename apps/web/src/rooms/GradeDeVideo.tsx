@@ -1,6 +1,7 @@
 import type { JSX } from 'react';
 import { Track } from 'livekit-client';
 import { useTracks, VideoTrack } from '@livekit/components-react';
+import { maoEstaLevantada } from './reacoes';
 
 type TrackRef = Parameters<typeof VideoTrack>[0]['trackRef'];
 
@@ -16,6 +17,15 @@ function Tile({ trackRef }: { trackRef: TrackRef }): JSX.Element {
     >
       <VideoTrack trackRef={trackRef} className="h-full w-full object-cover" />
       <span className="absolute bottom-1 left-2 text-xs text-white/90">{nomeDe(trackRef)}</span>
+      {maoEstaLevantada(trackRef.participant.attributes) && (
+        <span
+          className="absolute top-1 right-2 text-lg"
+          role="img"
+          aria-label={`${nomeDe(trackRef)} levantou a mão`}
+        >
+          ✋
+        </span>
+      )}
     </div>
   );
 }

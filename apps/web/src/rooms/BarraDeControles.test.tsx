@@ -2,21 +2,31 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { BarraDeControles } from './BarraDeControles';
+import { decodificarReacao } from './reacoes';
 
 const setMicrophoneEnabled = vi.fn();
 const setCameraEnabled = vi.fn();
 const setScreenShareEnabled = vi.fn();
 const disconnect = vi.fn();
-const estado = { mic: true, cam: true, tela: false };
+const enviarReacao = vi.fn();
+const setAttributes = vi.fn();
+const estado = { mic: true, cam: true, tela: false, atributos: {} as Record<string, string> };
 
 vi.mock('@livekit/components-react', () => ({
   useLocalParticipant: () => ({
     isMicrophoneEnabled: estado.mic,
     isCameraEnabled: estado.cam,
     isScreenShareEnabled: estado.tela,
-    localParticipant: { setMicrophoneEnabled, setCameraEnabled, setScreenShareEnabled },
+    localParticipant: {
+      setMicrophoneEnabled,
+      setCameraEnabled,
+      setScreenShareEnabled,
+      setAttributes,
+      attributes: estado.atributos,
+    },
   }),
   useRoomContext: () => ({ disconnect }),
+  useDataChannel: () => ({ send: enviarReacao }),
 }));
 
 beforeEach(() => {
@@ -27,6 +37,9 @@ beforeEach(() => {
   estado.mic = true;
   estado.cam = true;
   estado.tela = false;
+  estado.atributos = {};
+  enviarReacao.mockReset();
+  setAttributes.mockReset();
 });
 
 describe('BarraDeControles', () => {
@@ -70,6 +83,29 @@ describe('BarraDeControles', () => {
     );
     await userEvent.click(screen.getByRole('button', { name: 'Abrir chat' }));
     expect(onAlternarChat).toHaveBeenCalled();
+  });
+
+  it('levanta a mão gravando o atributo', async () => {
+    render(<BarraDeControles onSair={vi.fn()} chatAberto={false} onAlternarChat={vi.fn()} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Levantar a mão' }));
+    expect(setAttributes).toHaveBeenCalledWith({ maoLevantada: '1' });
+  });
+
+  it('baixa a mão zerando o atributo', async () => {
+    estado.atributos = { maoLevantada: '1' };
+    render(<BarraDeControles onSair={vi.fn()} chatAberto={false} onAlternarChat={vi.fn()} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Baixar a mão' }));
+    expect(setAttributes).toHaveBeenCalledWith({ maoLevantada: '' });
+  });
+
+  it('envia reação sem exigir entrega confiável', async () => {
+    render(<BarraDeControles onSair={vi.fn()} chatAberto={false} onAlternarChat={vi.fn()} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Reagir com 👏' }));
+
+    const [payload, opcoes] = enviarReacao.mock.calls[0] as [Uint8Array, { reliable: boolean }];
+    expect(decodificarReacao(payload)).toBe('👏');
+    // Reação é efêmera: perder uma é melhor que atrasar a fila do canal.
+    expect(opcoes).toEqual({ reliable: false });
   });
 
   it('sinaliza estado desligado para leitores de tela', () => {

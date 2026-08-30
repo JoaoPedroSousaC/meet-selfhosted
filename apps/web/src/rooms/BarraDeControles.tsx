@@ -1,5 +1,10 @@
 import type { JSX, ReactNode } from 'react';
-import { useLocalParticipant, useRoomContext } from '@livekit/components-react';
+import {
+  useDataChannel,
+  useLocalParticipant,
+  useRoomContext,
+} from '@livekit/components-react';
+import { ATRIBUTO_MAO, TOPICO_REACOES, codificarReacao, maoEstaLevantada } from './reacoes';
 
 type BotaoProps = {
   rotulo: string;
@@ -38,6 +43,8 @@ export function BarraDeControles({ onSair, chatAberto, onAlternarChat }: Props):
   const { isMicrophoneEnabled, isCameraEnabled, isScreenShareEnabled, localParticipant } =
     useLocalParticipant();
   const room = useRoomContext();
+  const { send: enviarReacao } = useDataChannel(TOPICO_REACOES);
+  const maoLevantada = maoEstaLevantada(localParticipant.attributes);
 
   async function sair(): Promise<void> {
     await room.disconnect();
@@ -67,6 +74,26 @@ export function BarraDeControles({ onSair, chatAberto, onAlternarChat }: Props):
       >
         Tela
       </Botao>
+      <Botao
+        rotulo={maoLevantada ? 'Baixar a mão' : 'Levantar a mão'}
+        ativo={maoLevantada}
+        onClick={() =>
+          void localParticipant.setAttributes({ [ATRIBUTO_MAO]: maoLevantada ? '' : '1' })
+        }
+      >
+        ✋
+      </Botao>
+      {['👍', '👏'].map((emoji) => (
+        <button
+          key={emoji}
+          type="button"
+          aria-label={`Reagir com ${emoji}`}
+          onClick={() => enviarReacao(codificarReacao(emoji), { reliable: false })}
+          className="rounded-full bg-slate-700 px-3 py-2 text-sm transition hover:bg-slate-600"
+        >
+          {emoji}
+        </button>
+      ))}
       <Botao
         rotulo={chatAberto ? 'Fechar chat' : 'Abrir chat'}
         ativo={chatAberto}

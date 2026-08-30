@@ -24,10 +24,13 @@ vi.mock('@livekit/components-react', () => ({
       setMicrophoneEnabled: vi.fn(),
       setCameraEnabled: vi.fn(),
       setScreenShareEnabled: vi.fn(),
+      setAttributes: vi.fn(),
+      attributes: {},
     },
   }),
   useRoomContext: () => ({ disconnect: vi.fn() }),
   useChat: () => ({ chatMessages: [], send: vi.fn(), isSending: false }),
+  useDataChannel: () => ({ send: vi.fn() }),
 }));
 
 function renderizar(): void {
