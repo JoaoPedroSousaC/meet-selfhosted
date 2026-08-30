@@ -1,0 +1,26 @@
+port: 7880
+bind_addresses:
+  - ""
+
+rtc:
+  # Uma porta UDP basta em desenvolvimento. Em producao usa-se uma por vCPU
+  # (ex.: 7882-7885). udp_port e port_range_start/end sao mutuamente exclusivos.
+  udp_port: 7882
+  use_external_ip: false
+
+room:
+  # Salas sao criadas pela API, nunca pelo cliente — garante que nenhuma sala
+  # exista sem registro correspondente no Postgres.
+  auto_create: false
+  empty_timeout: 300
+
+# O teto de participantes NAO e configuravel aqui: a LimitConfig do
+# livekit-server nao tem max_participant_per_room (esse campo e do LiveKit
+# Cloud). O limite vive em CreateRoom(maxParticipants), aplicado pela nossa
+# API na Fatia 3 — o que e coerente com auto_create: false.
+
+keys:
+  devkey: devsecretdevsecretdevsecretdevsecret
+
+logging:
+  level: info
