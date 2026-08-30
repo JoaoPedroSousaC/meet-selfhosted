@@ -17,7 +17,7 @@ import { ZodValidationPipe } from '../common/zod-validation.pipe';
 import { LivekitService } from '../livekit/livekit.service';
 import { UsersService } from '../users/users.service';
 import { createRoomSchema, type CreateRoomDto } from './dto/create-room.dto';
-import { RoomsService, type RoomView } from './rooms.service';
+import { MAX_PARTICIPANTS, RoomsService, type RoomView } from './rooms.service';
 
 @Controller('rooms')
 @UseGuards(JwtAuthGuard)
@@ -57,6 +57,12 @@ export class RoomsController {
     if (!user) {
       throw new UnauthorizedException('Sessão inválida');
     }
+
+    // O SFU apaga a sala quando ela fica vazia ("departure timeout"), e
+    // auto_create é false. Sem recriar aqui, quem abrisse um link de uma sala
+    // que esvaziou receberia "requested room does not exist" e nunca entraria.
+    // CreateRoom sobre sala existente é inofensivo.
+    await this.livekit.createRoom(sala.slug, MAX_PARTICIPANTS);
     const token = await this.livekit.issueAccessToken({
       identity: user.id,
       name: user.name,

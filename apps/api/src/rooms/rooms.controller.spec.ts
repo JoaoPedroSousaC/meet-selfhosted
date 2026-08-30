@@ -91,7 +91,11 @@ describe('POST /rooms/:slug/token', () => {
   let jwt: JwtService;
   const rooms = { create: jest.fn(), listMine: jest.fn(), findBySlug: jest.fn() };
   const users = { findSafeById: jest.fn() };
-  const livekit = { issueAccessToken: jest.fn(), wsUrl: 'ws://localhost:7880' };
+  const livekit = {
+    issueAccessToken: jest.fn(),
+    createRoom: jest.fn().mockResolvedValue(undefined),
+    wsUrl: 'ws://localhost:7880',
+  };
 
   beforeEach(async () => {
     rooms.findBySlug.mockReset();
@@ -157,5 +161,19 @@ describe('POST /rooms/:slug/token', () => {
       name: 'João',
       room: 'abc-defg-hij',
     });
+  });
+
+  it('garante a sala no SFU antes de emitir o token', async () => {
+    // O SFU apaga salas vazias; sem recriar, um link antigo nunca abriria.
+    rooms.findBySlug.mockResolvedValue({ id: 'r1', slug: 'abc-defg-hij', name: 'Daily' });
+    users.findSafeById.mockResolvedValue({ id: 'u1', name: 'João', email: 'a@b.c', role: 'USER' });
+    livekit.issueAccessToken.mockResolvedValue('jwt');
+
+    await request(app.getHttpServer())
+      .post('/rooms/abc-defg-hij/token')
+      .set('Cookie', sessao())
+      .expect(200);
+
+    expect(livekit.createRoom).toHaveBeenCalledWith('abc-defg-hij', 25);
   });
 });
