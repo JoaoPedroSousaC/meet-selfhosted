@@ -1,0 +1,11 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// Os modelos chegam na Fatia 2 (User, Room) e na Fatia 5
+// (RoomEvent, MeetingSession, Participation).

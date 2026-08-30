@@ -1,0 +1,11 @@
+packages:
+  - "apps/*"
+  - "packages/*"
+
+# pnpm 11 bloqueia scripts de instalacao por padrao. Estes precisam do seu
+# para baixar binarios nativos: esbuild (Vitest/Vite) e os engines do Prisma.
+allowBuilds:
+  '@prisma/client': true
+  '@prisma/engines': true
+  esbuild: true
+  prisma: true
