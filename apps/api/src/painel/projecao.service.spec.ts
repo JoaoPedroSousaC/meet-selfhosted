@@ -72,6 +72,28 @@ describe('ProjecaoService', () => {
     expect(s?.peakParticipants).toBe(2);
   });
 
+  it('conta o pico pelo instante do evento, não pelo do processamento', async () => {
+    // Cenário real: os dois estiveram juntos, mas a entrada do segundo chega
+    // para processamento depois da saída do primeiro.
+    await projecao.aplicar(evento('room_started', 1000));
+    await projecao.aplicar(evento('participant_joined', 1010, ana));
+    await projecao.aplicar(evento('participant_left', 1100, ana));
+    await projecao.aplicar(evento('participant_joined', 1020, bruno));
+
+    const s = await prisma.meetingSession.findUnique({ where: { roomSid: SID } });
+    expect(s?.peakParticipants).toBe(2);
+  });
+
+  it('não infla o pico com quem já tinha saído', async () => {
+    await projecao.aplicar(evento('room_started', 1000));
+    await projecao.aplicar(evento('participant_joined', 1010, ana));
+    await projecao.aplicar(evento('participant_left', 1020, ana));
+    await projecao.aplicar(evento('participant_joined', 1030, bruno));
+
+    const s = await prisma.meetingSession.findUnique({ where: { roomSid: SID } });
+    expect(s?.peakParticipants).toBe(1);
+  });
+
   it('fecha a participação com duração ao receber participant_left', async () => {
     await projecao.aplicar(evento('room_started', 1000));
     await projecao.aplicar(evento('participant_joined', 1000, ana));

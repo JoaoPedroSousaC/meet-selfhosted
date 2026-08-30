@@ -77,8 +77,17 @@ export class ProjecaoService {
       update: {},
     });
 
+    // Conta quem estava presente NO INSTANTE do evento, não no momento em que
+    // este webhook está sendo processado. Webhooks chegam com atraso e fora de
+    // ordem: contar "quem está aberto agora" registraria pico 1 numa reunião de
+    // duas pessoas se a entrada da segunda fosse processada depois da saída da
+    // primeira.
     const presentes = await this.prisma.participation.count({
-      where: { meetingSessionId, leftAt: null },
+      where: {
+        meetingSessionId,
+        joinedAt: { lte: quando },
+        OR: [{ leftAt: null }, { leftAt: { gt: quando } }],
+      },
     });
     // O pico só cresce: GREATEST evita que uma saída posterior o reduza.
     await this.prisma.$executeRaw`

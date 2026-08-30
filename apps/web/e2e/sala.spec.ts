@@ -96,21 +96,13 @@ test('a mensagem de um chega ao outro', async ({ browser, request }) => {
 test('a tela compartilhada vira palco para o outro', async ({ browser, request }) => {
   const { paginaA, paginaB, contextos } = await abrirSalaComDuasPessoas(browser, request);
 
-  await paginaA.getByRole('button', { name: 'Compartilhar tela' }).click();
+  // O menu pré-seleciona a superfície; o diálogo do navegador vem depois e,
+  // no Playwright, é resolvido por --auto-select-desktop-capture-source.
+  await paginaA.getByRole('button', { name: 'Apresentar agora' }).click();
+  await paginaA.getByRole('menuitem', { name: 'A tela inteira' }).click();
 
   await expect(paginaB.getByTestId('palco')).toBeVisible({ timeout: 30_000 });
   await expect(paginaB.getByText(/está compartilhando a tela/)).toBeVisible();
-
-  for (const c of contextos) await c.close();
-});
-
-test('a mão levantada aparece para o outro', async ({ browser, request }) => {
-  const { paginaA, paginaB, contextos } = await abrirSalaComDuasPessoas(browser, request);
-
-  await expect(paginaB.getByTestId('tile-participante')).toHaveCount(2, { timeout: 45_000 });
-  await paginaA.getByRole('button', { name: 'Levantar a mão' }).click();
-
-  await expect(paginaB.getByLabel(/levantou a mão/)).toBeVisible({ timeout: 20_000 });
 
   for (const c of contextos) await c.close();
 });

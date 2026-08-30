@@ -15,6 +15,7 @@ vi.mock('@livekit/components-react', () => ({
   ),
   RoomAudioRenderer: () => null,
   useTracks: () => [],
+  isTrackReference: () => true,
   VideoTrack: () => null,
   // A BarraDeControles vive dentro da sala e consome estes.
   useLocalParticipant: () => ({
@@ -25,13 +26,15 @@ vi.mock('@livekit/components-react', () => ({
       setMicrophoneEnabled: vi.fn(),
       setCameraEnabled: vi.fn(),
       setScreenShareEnabled: vi.fn(),
-      setAttributes: vi.fn(),
-      attributes: {},
     },
+  }),
+  useMediaDeviceSelect: () => ({
+    devices: [],
+    activeDeviceId: '',
+    setActiveMediaDevice: vi.fn(),
   }),
   useRoomContext: () => ({ disconnect: vi.fn() }),
   useChat: () => ({ chatMessages: [], send: vi.fn(), isSending: false }),
-  useDataChannel: () => ({ send: vi.fn() }),
 }));
 
 const sessao = { user: null as { id: string; name: string } | null, loading: false };
