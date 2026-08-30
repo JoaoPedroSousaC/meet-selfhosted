@@ -1,11 +1,12 @@
 import { useEffect, useState, type JSX } from 'react';
-import { BrowserRouter, Route, Routes, useNavigate } from 'react-router-dom';
+import { BrowserRouter, Link, Route, Routes, useNavigate } from 'react-router-dom';
 import { AuthProvider, useAuth } from './auth/AuthContext';
 import { LoginPage } from './auth/LoginPage';
 import { StatusPage } from './health/StatusPage';
 import { HomePage } from './rooms/HomePage';
 import { SalaPage } from './rooms/SalaPage';
 import { criarSala, listarSalas, type RoomView } from './rooms/api';
+import { PainelPage } from './painel/PainelPage';
 
 function Home(): JSX.Element {
   const { user, logout } = useAuth();
@@ -31,6 +32,11 @@ function Home(): JSX.Element {
       <header className="mb-8 flex items-center justify-between">
         <h1 className="text-2xl font-semibold text-slate-900">Meet</h1>
         <div className="flex items-center gap-4">
+          {user?.role === 'ADMIN' && (
+            <Link to="/painel" className="text-sm text-slate-500 underline">
+              Painel
+            </Link>
+          )}
           <span className="text-slate-700">{user?.name}</span>
           <button onClick={() => void logout()} className="text-sm text-slate-500 underline">
             Sair
@@ -47,17 +53,32 @@ function Home(): JSX.Element {
   );
 }
 
-function Inicio(): JSX.Element {
+function ExigeSessao({ children }: { children: JSX.Element }): JSX.Element {
   const { user, loading, login } = useAuth();
   if (loading) return <p className="p-8 text-slate-500">Carregando…</p>;
   if (!user) return <LoginPage onLogin={login} />;
-  return <Home />;
+  return children;
 }
 
 function Conteudo(): JSX.Element {
   return (
     <Routes>
-      <Route path="/" element={<Inicio />} />
+      <Route
+        path="/"
+        element={
+          <ExigeSessao>
+            <Home />
+          </ExigeSessao>
+        }
+      />
+      <Route
+        path="/painel"
+        element={
+          <ExigeSessao>
+            <PainelPage />
+          </ExigeSessao>
+        }
+      />
       {/* A sala não exige sessão: quem tem o link entra digitando o nome. */}
       <Route path="/sala/:slug" element={<SalaPage />} />
     </Routes>
