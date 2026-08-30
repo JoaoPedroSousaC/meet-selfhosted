@@ -24,9 +24,19 @@ vi.mock('@livekit/components-react', () => ({
   }),
 }));
 
-function renderizar(chatAberto = false) {
+function renderizar(extras: Partial<Parameters<typeof BarraDeControles>[0]> = {}) {
   return render(
-    <BarraDeControles onSair={vi.fn()} chatAberto={chatAberto} onAlternarChat={vi.fn()} />,
+    <BarraDeControles
+      onSair={vi.fn()}
+      layout="automatico"
+      onMudarLayout={vi.fn()}
+      chatAberto={false}
+      naoLidas={0}
+      onAlternarChat={vi.fn()}
+      pessoasAberto={false}
+      onAlternarPessoas={vi.fn()}
+      {...extras}
+    />,
   );
 }
 
@@ -98,7 +108,7 @@ describe('BarraDeControles', () => {
 
   it('desconecta e avisa quem chamou ao sair', async () => {
     const onSair = vi.fn();
-    render(<BarraDeControles onSair={onSair} chatAberto={false} onAlternarChat={vi.fn()} />);
+    renderizar({ onSair });
     await userEvent.click(screen.getByRole('button', { name: 'Sair da reunião' }));
     expect(disconnect).toHaveBeenCalled();
     expect(onSair).toHaveBeenCalled();
@@ -106,11 +116,35 @@ describe('BarraDeControles', () => {
 
   it('alterna o chat', async () => {
     const onAlternarChat = vi.fn();
-    render(
-      <BarraDeControles onSair={vi.fn()} chatAberto={false} onAlternarChat={onAlternarChat} />,
-    );
+    renderizar({ onAlternarChat });
     await userEvent.click(screen.getByRole('button', { name: 'Abrir chat' }));
     expect(onAlternarChat).toHaveBeenCalled();
+  });
+
+  it('mostra o contador de mensagens não lidas', () => {
+    renderizar({ naoLidas: 3 });
+    expect(
+      screen.getByRole('button', { name: 'Abrir chat, 3 mensagens novas' }),
+    ).toBeInTheDocument();
+  });
+
+  it('usa o singular para uma mensagem', () => {
+    renderizar({ naoLidas: 1 });
+    expect(
+      screen.getByRole('button', { name: 'Abrir chat, 1 mensagem nova' }),
+    ).toBeInTheDocument();
+  });
+
+  it('não conta não lidas com o chat aberto', () => {
+    renderizar({ naoLidas: 3, chatAberto: true });
+    expect(screen.getByRole('button', { name: 'Fechar chat' })).toBeInTheDocument();
+  });
+
+  it('abre o painel de pessoas', async () => {
+    const onAlternarPessoas = vi.fn();
+    renderizar({ onAlternarPessoas });
+    await userEvent.click(screen.getByRole('button', { name: 'Abrir pessoas' }));
+    expect(onAlternarPessoas).toHaveBeenCalled();
   });
 
   it('sinaliza microfone desligado para leitores de tela', () => {

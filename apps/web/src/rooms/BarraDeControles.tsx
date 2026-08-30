@@ -2,11 +2,18 @@ import type { JSX, ReactNode } from 'react';
 import { useLocalParticipant, useRoomContext } from '@livekit/components-react';
 import { MenuApresentar, type PedidoDeApresentacao } from './MenuApresentar';
 import { SeletorDeDispositivo } from './SeletorDeDispositivo';
+import { SeletorDeLayout } from './SeletorDeLayout';
+import type { Layout } from './layout';
 
 type Props = {
   onSair: () => void;
+  layout: Layout;
+  onMudarLayout: (layout: Layout) => void;
   chatAberto: boolean;
+  naoLidas: number;
   onAlternarChat: () => void;
+  pessoasAberto: boolean;
+  onAlternarPessoas: () => void;
 };
 
 type BotaoProps = {
@@ -38,7 +45,16 @@ function BotaoDeMidia({ rotulo, ligado, onClick, children }: BotaoProps): JSX.El
   );
 }
 
-export function BarraDeControles({ onSair, chatAberto, onAlternarChat }: Props): JSX.Element {
+export function BarraDeControles({
+  onSair,
+  layout,
+  onMudarLayout,
+  chatAberto,
+  naoLidas,
+  onAlternarChat,
+  pessoasAberto,
+  onAlternarPessoas,
+}: Props): JSX.Element {
   const { isMicrophoneEnabled, isCameraEnabled, isScreenShareEnabled, localParticipant } =
     useLocalParticipant();
   const room = useRoomContext();
@@ -90,19 +106,30 @@ export function BarraDeControles({ onSair, chatAberto, onAlternarChat }: Props):
         onParar={() => void localParticipant.setScreenShareEnabled(false)}
       />
 
-      <button
-        type="button"
-        aria-label={chatAberto ? 'Fechar chat' : 'Abrir chat'}
-        aria-pressed={chatAberto}
+      <SeletorDeLayout layout={layout} onMudar={onMudarLayout} />
+
+      <BotaoDePainel
+        rotulo={pessoasAberto ? 'Fechar pessoas' : 'Abrir pessoas'}
+        aberto={pessoasAberto}
+        onClick={onAlternarPessoas}
+      >
+        <IconePessoas />
+      </BotaoDePainel>
+
+      <BotaoDePainel
+        rotulo={
+          naoLidas > 0 && !chatAberto
+            ? `Abrir chat, ${naoLidas} ${naoLidas === 1 ? 'mensagem nova' : 'mensagens novas'}`
+            : chatAberto
+              ? 'Fechar chat'
+              : 'Abrir chat'
+        }
+        aberto={chatAberto}
         onClick={onAlternarChat}
-        className={`flex h-12 w-12 items-center justify-center rounded-full transition focus-visible:ring-2 focus-visible:ring-white focus-visible:outline-none ${
-          chatAberto
-            ? 'bg-[#8ab4f8] text-[#202124] hover:bg-[#aecbfa]'
-            : 'bg-[#3c4043] text-[#e8eaed] hover:bg-[#5f6368]'
-        }`}
+        contador={chatAberto ? 0 : naoLidas}
       >
         <IconeChat />
-      </button>
+      </BotaoDePainel>
 
       <button
         type="button"
@@ -113,6 +140,55 @@ export function BarraDeControles({ onSair, chatAberto, onAlternarChat }: Props):
         <IconeDesligar />
       </button>
     </div>
+  );
+}
+
+function BotaoDePainel({
+  rotulo,
+  aberto,
+  onClick,
+  children,
+  contador = 0,
+}: {
+  rotulo: string;
+  aberto: boolean;
+  onClick: () => void;
+  children: ReactNode;
+  contador?: number;
+}): JSX.Element {
+  return (
+    <button
+      type="button"
+      aria-label={rotulo}
+      aria-pressed={aberto}
+      onClick={onClick}
+      className={`relative flex h-12 w-12 items-center justify-center rounded-full transition focus-visible:ring-2 focus-visible:ring-white focus-visible:outline-none ${
+        aberto
+          ? 'bg-[#8ab4f8] text-[#202124] hover:bg-[#aecbfa]'
+          : 'bg-[#3c4043] text-[#e8eaed] hover:bg-[#5f6368]'
+      }`}
+    >
+      {children}
+      {contador > 0 && (
+        <span
+          aria-hidden="true"
+          className="absolute -top-0.5 -right-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-[#ea4335] px-1 text-xs font-medium text-white"
+        >
+          {contador > 9 ? '9+' : contador}
+        </span>
+      )}
+    </button>
+  );
+}
+
+function IconePessoas(): JSX.Element {
+  return (
+    <svg viewBox="0 0 24 24" className="h-5 w-5" aria-hidden="true">
+      <path
+        d="M16 11c1.66 0 3-1.34 3-3s-1.34-3-3-3-3 1.34-3 3 1.34 3 3 3zm-8 0c1.66 0 3-1.34 3-3S9.66 5 8 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z"
+        fill="currentColor"
+      />
+    </svg>
   );
 }
 

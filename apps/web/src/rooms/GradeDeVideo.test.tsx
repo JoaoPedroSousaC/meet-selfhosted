@@ -1,4 +1,5 @@
 import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Track } from 'livekit-client';
 import { GradeDeVideo } from './GradeDeVideo';
@@ -16,6 +17,8 @@ type Ref = {
 };
 
 const tracks: Ref[] = [];
+
+vi.mock('./IndicadorDeConexao', () => ({ IndicadorDeConexao: () => null }));
 
 vi.mock('@livekit/components-react', () => ({
   useTracks: () => tracks,
@@ -53,20 +56,20 @@ beforeEach(() => {
 describe('GradeDeVideo', () => {
   it('avisa quando você é a única pessoa na sala', () => {
     tracks.push(propria());
-    render(<GradeDeVideo />);
+    render(<GradeDeVideo layout="automatico" fixado={null} onFixar={vi.fn()} />);
     expect(screen.getByText('Você é a única pessoa aqui')).toBeInTheDocument();
   });
 
   it('não mostra a miniatura própria quando não há mais ninguém', () => {
     // Sozinho, a própria câmera já é o conteúdo central — repetir seria ruído.
     tracks.push(propria());
-    render(<GradeDeVideo />);
+    render(<GradeDeVideo layout="automatico" fixado={null} onFixar={vi.fn()} />);
     expect(screen.queryByTestId('tile-participante')).not.toBeInTheDocument();
   });
 
   it('mostra os outros na grade e a própria câmera como miniatura', () => {
     tracks.push(propria(), camera('u1', 'Ana'), camera('u2', 'Bruno'));
-    render(<GradeDeVideo />);
+    render(<GradeDeVideo layout="automatico" fixado={null} onFixar={vi.fn()} />);
 
     // Dois na grade mais a miniatura própria.
     expect(screen.getAllByTestId('tile-participante')).toHaveLength(3);
@@ -75,24 +78,57 @@ describe('GradeDeVideo', () => {
 
   it('marca quem está com o microfone mudo', () => {
     tracks.push(propria(), camera('u1', 'Ana', { isMicrophoneEnabled: false }));
-    render(<GradeDeVideo />);
+    render(<GradeDeVideo layout="automatico" fixado={null} onFixar={vi.fn()} />);
     expect(screen.getAllByTestId('tile-participante')[0]?.querySelector('svg')).toBeTruthy();
   });
 
   it('promove a tela compartilhada a palco', () => {
     tracks.push(propria(), camera('u1', 'Ana'), tela('u2', 'Bruno'), camera('u2', 'Bruno'));
-    render(<GradeDeVideo />);
+    render(<GradeDeVideo layout="automatico" fixado={null} onFixar={vi.fn()} />);
 
     const palco = screen.getByTestId('palco');
     expect(palco.querySelector('video')).toHaveAttribute('data-source', 'screen_share');
     expect(screen.getByText('Bruno está compartilhando a tela')).toBeInTheDocument();
   });
 
+  it('fixar uma pessoa a promove a palco, acima da apresentação', async () => {
+    // Fixar é um pedido explícito de quem assiste; ganha da apresentação.
+    tracks.push(propria(), camera('u1', 'Ana'), tela('u2', 'Bruno'));
+    render(<GradeDeVideo layout="automatico" fixado="u1" onFixar={vi.fn()} />);
+
+    expect(screen.getByText('Ana está fixado na sua tela')).toBeInTheDocument();
+  });
+
+  it('no mosaico a apresentação não vira palco', () => {
+    tracks.push(propria(), camera('u1', 'Ana'), tela('u2', 'Bruno'));
+    render(<GradeDeVideo layout="mosaico" fixado={null} onFixar={vi.fn()} />);
+
+    expect(screen.queryByTestId('palco')).not.toBeInTheDocument();
+  });
+
+  it('no destaque os outros somem da tela', () => {
+    tracks.push(propria(), camera('u1', 'Ana'), camera('u2', 'Bruno'), tela('u3', 'Carla'));
+    render(<GradeDeVideo layout="destaque" fixado={null} onFixar={vi.fn()} />);
+
+    expect(screen.getByTestId('palco')).toBeInTheDocument();
+    // Só a miniatura própria sobra; Ana e Bruno saem de cena.
+    expect(screen.getAllByTestId('tile-participante')).toHaveLength(1);
+  });
+
+  it('pede para fixar ao clicar no alfinete do tile', async () => {
+    const onFixar = vi.fn();
+    tracks.push(propria(), camera('u1', 'Ana'));
+    render(<GradeDeVideo layout="automatico" fixado={null} onFixar={onFixar} />);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Fixar Ana' }));
+    expect(onFixar).toHaveBeenCalledWith('u1');
+  });
+
   it('descarta placeholders de quem não publicou nada', () => {
     // useTracks devolve placeholders para participantes sem track; o
     // VideoTrack não sabe renderizá-los.
     tracks.push(propria(), camera('u1', 'Ana'), placeholder('u2', 'Bruno'));
-    render(<GradeDeVideo />);
+    render(<GradeDeVideo layout="automatico" fixado={null} onFixar={vi.fn()} />);
     // Ana na grade + a miniatura própria; Bruno fica de fora.
     expect(screen.getAllByTestId('tile-participante')).toHaveLength(2);
   });

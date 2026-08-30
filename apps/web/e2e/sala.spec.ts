@@ -93,6 +93,45 @@ test('a mensagem de um chega ao outro', async ({ browser, request }) => {
   for (const c of contextos) await c.close();
 });
 
+test('a mensagem avisa quem está com o chat fechado', async ({ browser, request }) => {
+  const { paginaA, paginaB, contextos } = await abrirSalaComDuasPessoas(browser, request);
+
+  await paginaA.getByRole('button', { name: 'Abrir chat' }).click();
+  await paginaA.getByLabel('Mensagem').fill('olha isso aqui');
+  await paginaA.getByRole('button', { name: 'Enviar' }).click();
+
+  // B está com o chat fechado: prévia flutuante e contador no botão.
+  await expect(paginaB.getByText('olha isso aqui')).toBeVisible({ timeout: 20_000 });
+  await expect(
+    paginaB.getByRole('button', { name: /Abrir chat, 1 mensagem nova/ }),
+  ).toBeVisible();
+
+  // Abrir o chat zera o contador. O painel aberto se prova pelo campo de
+  // mensagem — "Fechar chat" existe no X do painel e no botão da barra.
+  await paginaB.getByRole('button', { name: /Abrir chat/ }).click();
+  await expect(paginaB.getByLabel('Mensagem')).toBeVisible();
+  await expect(paginaB.getByRole('button', { name: /mensagem nova/ })).toHaveCount(0);
+
+  for (const c of contextos) await c.close();
+});
+
+test('fixar alguém promove a pessoa ao palco', async ({ browser, request }) => {
+  const { paginaA, paginaB, contextos } = await abrirSalaComDuasPessoas(browser, request);
+  await expect(paginaA.getByTestId('tile-participante')).toHaveCount(2, { timeout: 45_000 });
+
+  await paginaA.getByRole('button', { name: 'Abrir pessoas' }).click();
+  await expect(paginaA.getByText('2 pessoas')).toBeVisible();
+
+  await paginaA.getByRole('button', { name: /^Fixar / }).first().click();
+  await expect(paginaA.getByTestId('palco')).toBeVisible({ timeout: 15_000 });
+  await expect(paginaA.getByText(/está fixado na sua tela/)).toBeVisible();
+
+  // Fixar é local: não muda a visão de quem está do outro lado.
+  await expect(paginaB.getByTestId('palco')).toHaveCount(0);
+
+  for (const c of contextos) await c.close();
+});
+
 test('a tela compartilhada vira palco para o outro', async ({ browser, request }) => {
   const { paginaA, paginaB, contextos } = await abrirSalaComDuasPessoas(browser, request);
 

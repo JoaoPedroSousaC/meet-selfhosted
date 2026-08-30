@@ -5,9 +5,7 @@ import { pedirToken, pedirTokenDeConvidado, type ConexaoSala } from './api';
 import { useAuth } from '../auth/AuthContext';
 import { EntradaDeConvidado } from './EntradaDeConvidado';
 import { PreSala, type DispositivosEscolhidos } from './PreSala';
-import { GradeDeVideo } from './GradeDeVideo';
-import { BarraDeControles } from './BarraDeControles';
-import { Chat } from './Chat';
+import { SalaInterna } from './SalaInterna';
 
 export function SalaPage(): JSX.Element {
   const { slug = '' } = useParams();
@@ -17,7 +15,6 @@ export function SalaPage(): JSX.Element {
   const [conexao, setConexao] = useState<ConexaoSala | null>(null);
   const [dispositivos, setDispositivos] = useState<DispositivosEscolhidos | null>(null);
   const [erro, setErro] = useState<string | null>(null);
-  const [chatAberto, setChatAberto] = useState(false);
 
   // O LiveKitRoom guarda `audio`/`video`/`options` nas dependências do efeito
   // que registra o gatilho de publicação (RoomEvent.SignalConnected). Objetos
@@ -97,24 +94,8 @@ export function SalaPage(): JSX.Element {
       // transitoria destruiria a sessao no meio de uma reconexao normal.
       className="flex h-screen flex-col bg-[#202124]"
     >
-      <div className="flex min-h-0 flex-1 gap-3 pr-3 pb-0 lg:pr-3">
-        <div className="flex min-w-0 flex-1 flex-col">
-          <GradeDeVideo />
-        </div>
-        <div className="hidden py-3 lg:block" />
-        <Chat aberto={chatAberto} onFechar={() => setChatAberto(false)} />
-      </div>
+      <SalaInterna slug={slug} onSair={() => navigate('/')} />
 
-      <footer className="flex items-center justify-between px-4">
-        <span className="hidden w-48 truncate text-sm text-[#e8eaed] sm:block">{slug}</span>
-        <BarraDeControles
-          onSair={() => navigate('/')}
-          chatAberto={chatAberto}
-          onAlternarChat={() => setChatAberto((a) => !a)}
-        />
-        <span className="hidden w-48 sm:block" />
-      </footer>
-      {/* Sem isto não sai áudio nenhum: é ele que anexa as tracks de áudio ao DOM. */}
       <RoomAudioRenderer />
     </LiveKitRoom>
   );
