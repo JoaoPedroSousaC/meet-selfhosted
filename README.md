@@ -88,6 +88,14 @@ docker compose -f infra/docker-compose.yml down -v  # apaga o volume do Postgres
 API NestJS com ambiente validado na subida e `/health` que verifica de verdade
 as duas dependências.
 
+**Fatia 5 — Painel de controle: concluída.** Webhooks do LiveKit com assinatura
+validada, log append-only auditável, projeções em sessões e participações, e
+painel somente leitura em `/painel` para contas `ADMIN`.
+
+**Entrada de convidado.** Quem tem o link entra sem conta, informando apenas o
+nome. O painel marca esses participantes como convidados: o nome é
+auto-declarado, não autenticado.
+
 **Fatia 4 — Sala completa: concluída.** Controles de microfone, câmera, tela e
 sair; tela compartilhada com palco dedicado; chat; mão levantada e reações.
 
@@ -99,9 +107,8 @@ funcionando. Provado por E2E com dois navegadores.
 e logout, senhas com Argon2id, sessão em cookie `httpOnly` e guards de
 autenticação e papel. Tela de login no web.
 
-**Próxima — Fatia 5: painel de controle.** Webhooks do LiveKit, log
-append-only, projeções `MeetingSession`/`Participation` e as telas de salas
-ativas e histórico.
+**Próxima — Fatia 6: endurecimento.** TURN, TLS com Caddy, compose de produção,
+teste de carga a 20 participantes e documentação de deploy.
 
 ### Conta padrão
 
@@ -117,7 +124,7 @@ conhecida, e tem 9 caracteres, abaixo do mínimo de 12 exigido no cadastro.
 ### Testar a chamada de vídeo
 
 ```bash
-pnpm --filter @meet/web test:e2e    # 4 testes: vídeo, chat, tela e mão levantada
+pnpm --filter @meet/web test:e2e    # 7 testes, incluindo convidado e painel
 ```
 
 Manualmente, precisa de **duas contas diferentes**: a `identity` do token é o id
