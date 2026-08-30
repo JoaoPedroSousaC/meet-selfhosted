@@ -1,8 +1,17 @@
 import { useEffect, useRef, useState, type FormEvent, type JSX } from 'react';
-import { useChat } from '@livekit/components-react';
+
+export type MensagemDoChat = {
+  id?: string;
+  timestamp: number;
+  message: string;
+  from?: { identity: string; name?: string };
+};
 
 type Props = {
   aberto: boolean;
+  mensagens: MensagemDoChat[];
+  enviando: boolean;
+  onEnviar: (texto: string) => Promise<unknown>;
   onFechar: () => void;
 };
 
@@ -13,14 +22,13 @@ function hora(timestamp: number): string {
   });
 }
 
-export function Chat({ aberto, onFechar }: Props): JSX.Element | null {
-  const { chatMessages, send, isSending } = useChat();
+export function Chat({ aberto, mensagens, enviando, onEnviar, onFechar }: Props): JSX.Element | null {
   const [texto, setTexto] = useState('');
   const fimDaLista = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     fimDaLista.current?.scrollIntoView({ block: 'end' });
-  }, [chatMessages.length]);
+  }, [mensagens.length]);
 
   if (!aberto) return null;
 
@@ -28,7 +36,7 @@ export function Chat({ aberto, onFechar }: Props): JSX.Element | null {
     e.preventDefault();
     const limpo = texto.trim();
     if (!limpo) return;
-    await send(limpo);
+    await onEnviar(limpo);
     setTexto('');
   }
 
@@ -52,12 +60,12 @@ export function Chat({ aberto, onFechar }: Props): JSX.Element | null {
       </header>
 
       <div className="flex-1 space-y-4 overflow-y-auto px-4 py-3">
-        {chatMessages.length === 0 ? (
+        {mensagens.length === 0 ? (
           <p className="text-sm text-slate-500">
             As mensagens só ficam visíveis para quem está na chamada e somem quando ela termina.
           </p>
         ) : (
-          chatMessages.map((m) => (
+          mensagens.map((m) => (
             <div key={m.id ?? m.timestamp}>
               <p className="flex items-baseline gap-2">
                 <span className="text-sm font-medium text-slate-800">
@@ -87,7 +95,7 @@ export function Chat({ aberto, onFechar }: Props): JSX.Element | null {
           <button
             type="submit"
             aria-label="Enviar"
-            disabled={isSending}
+            disabled={enviando}
             className="flex h-9 w-9 items-center justify-center rounded-full text-[#1a73e8] transition hover:bg-white disabled:opacity-40 focus-visible:ring-2 focus-visible:ring-[#1a73e8] focus-visible:outline-none"
           >
             <svg viewBox="0 0 24 24" className="h-5 w-5" aria-hidden="true">

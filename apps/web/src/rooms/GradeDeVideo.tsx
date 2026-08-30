@@ -1,10 +1,19 @@
 import type { JSX } from 'react';
 import { Track } from 'livekit-client';
 import { isTrackReference, useTracks, VideoTrack } from '@livekit/components-react';
+import { IndicadorDeConexao } from './IndicadorDeConexao';
+import { IconeAlfinete } from './PainelDePessoas';
+import type { Layout } from './layout';
 
 // Referência com track de verdade. useTracks devolve também placeholders —
 // participantes sem nada publicado — e o VideoTrack não sabe renderizá-los.
 type TrackRef = Extract<ReturnType<typeof useTracks>[number], { publication: unknown }>;
+
+type Props = {
+  layout: Layout;
+  fixado: string | null;
+  onFixar: (identity: string | null) => void;
+};
 
 function nomeDe(ref: TrackRef): string {
   return ref.participant.name || ref.participant.identity;
@@ -23,26 +32,45 @@ function iniciais(nome: string): string {
  * uma raiz quadrada arredondada dá exatamente isso sem tabela de casos.
  */
 function colunas(n: number): string {
-  const c = Math.ceil(Math.sqrt(n));
-  return `repeat(${c}, minmax(0, 1fr))`;
+  return `repeat(${Math.max(1, Math.ceil(Math.sqrt(n)))}, minmax(0, 1fr))`;
 }
 
-function Tile({ trackRef, principal }: { trackRef: TrackRef; principal?: boolean }): JSX.Element {
+function Tile({
+  trackRef,
+  fixado,
+  onFixar,
+}: {
+  trackRef: TrackRef;
+  fixado: boolean;
+  onFixar: (identity: string | null) => void;
+}): JSX.Element {
   const nome = nomeDe(trackRef);
   const mudo = trackRef.participant.isMicrophoneEnabled === false;
 
   return (
     <div
-      className="relative overflow-hidden rounded-lg bg-[#3c4043]"
+      className="group relative overflow-hidden rounded-lg bg-[#3c4043]"
       data-testid="tile-participante"
     >
-      <VideoTrack
-        trackRef={trackRef}
-        className={`h-full w-full ${principal ? 'object-contain' : 'object-cover'}`}
-      />
+      <VideoTrack trackRef={trackRef} className="h-full w-full object-cover" />
+
+      <button
+        type="button"
+        aria-label={fixado ? `Desafixar ${nome}` : `Fixar ${nome}`}
+        onClick={() => onFixar(fixado ? null : trackRef.participant.identity)}
+        className={`absolute top-2 right-2 flex h-8 w-8 items-center justify-center rounded-full transition focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-white focus-visible:outline-none ${
+          fixado
+            ? 'bg-[#8ab4f8] text-[#202124] opacity-100'
+            : 'bg-black/50 text-white opacity-0 group-hover:opacity-100'
+        }`}
+      >
+        <IconeAlfinete />
+      </button>
+
       <span className="absolute bottom-2 left-3 flex items-center gap-1.5 text-sm text-white drop-shadow">
         {mudo && <IconeMudo />}
         {nome}
+        <IndicadorDeConexao participant={trackRef.participant} nome={nome} />
       </span>
     </div>
   );
@@ -59,7 +87,7 @@ function IconeMudo(): JSX.Element {
   );
 }
 
-export function GradeDeVideo(): JSX.Element {
+export function GradeDeVideo({ layout, fixado, onFixar }: Props): JSX.Element {
   const tracks = useTracks([Track.Source.Camera, Track.Source.ScreenShare], {
     onlySubscribed: false,
   });
@@ -74,57 +102,85 @@ export function GradeDeVideo(): JSX.Element {
   const propria = cameras.find((t) => t.participant.isLocal);
   const dosOutros = cameras.filter((t) => !t.participant.isLocal);
 
-  const vazio = !tela && dosOutros.length === 0;
+  const cameraFixada = fixado ? cameras.find((t) => t.participant.identity === fixado) : undefined;
+
+  // Fixar manda: ganha da apresentação e do layout escolhido, porque foi um
+  // pedido explícito de quem está assistindo.
+  const emDestaque = cameraFixada ?? (layout === 'mosaico' ? undefined : tela);
+  const usarPalco = emDestaque !== undefined;
+
+  if (!tela && dosOutros.length === 0 && !cameraFixada) {
+    return (
+      <div className="relative flex min-h-0 flex-1 flex-col items-center justify-center gap-3 p-3 text-center">
+        <div className="flex h-20 w-20 items-center justify-center rounded-full bg-[#3c4043] text-2xl text-[#e8eaed]">
+          {propria ? iniciais(nomeDe(propria)) : '·'}
+        </div>
+        <p className="text-[#9aa0a6]">Você é a única pessoa aqui</p>
+        <p className="text-sm text-[#5f6368]">Compartilhe o código da sala para alguém entrar</p>
+      </div>
+    );
+  }
+
+  // No destaque, o resto some da tela. Nos outros modos, vira faixa.
+  const naFaixa =
+    layout === 'destaque'
+      ? []
+      : usarPalco
+        ? cameras.filter((t) => t !== emDestaque && !t.participant.isLocal)
+        : dosOutros;
 
   return (
     <div className="relative flex min-h-0 flex-1 flex-col p-3">
-      {vazio ? (
-        <div className="flex flex-1 flex-col items-center justify-center gap-3 text-center">
-          <div className="flex h-20 w-20 items-center justify-center rounded-full bg-[#3c4043] text-2xl text-[#e8eaed]">
-            {propria ? iniciais(nomeDe(propria)) : '·'}
-          </div>
-          <p className="text-[#9aa0a6]">Você é a única pessoa aqui</p>
-          <p className="text-sm text-[#5f6368]">
-            Compartilhe o código da sala para alguém entrar
-          </p>
-        </div>
-      ) : tela ? (
-        // Apresentação: a tela ocupa o palco e as câmeras viram faixa.
+      {usarPalco ? (
         <div className="flex min-h-0 flex-1 flex-col gap-3 lg:flex-row">
           <section className="flex min-h-0 min-w-0 flex-1 flex-col" data-testid="palco">
             <p className="mb-1.5 text-xs text-[#9aa0a6]">
-              {nomeDe(tela)} está compartilhando a tela
+              {cameraFixada
+                ? `${nomeDe(cameraFixada)} está fixado na sua tela`
+                : `${nomeDe(emDestaque)} está compartilhando a tela`}
             </p>
             <div className="min-h-0 flex-1 overflow-hidden rounded-lg bg-black">
-              <VideoTrack trackRef={tela} className="h-full w-full object-contain" />
+              <VideoTrack trackRef={emDestaque} className="h-full w-full object-contain" />
             </div>
           </section>
-          <aside className="flex shrink-0 gap-3 overflow-x-auto lg:w-52 lg:flex-col lg:overflow-x-visible lg:overflow-y-auto">
-            {dosOutros.map((ref) => (
-              <div
-                key={`${ref.participant.identity}-${ref.source}`}
-                className="aspect-video w-36 shrink-0 lg:w-full"
-              >
-                <Tile trackRef={ref} />
-              </div>
-            ))}
-          </aside>
+
+          {naFaixa.length > 0 && (
+            <aside className="flex shrink-0 gap-3 overflow-x-auto lg:w-52 lg:flex-col lg:overflow-x-visible lg:overflow-y-auto">
+              {naFaixa.map((ref) => (
+                <div
+                  key={`${ref.participant.identity}-${ref.source}`}
+                  className="aspect-video w-36 shrink-0 lg:w-full"
+                >
+                  <Tile
+                    trackRef={ref}
+                    fixado={ref.participant.identity === fixado}
+                    onFixar={onFixar}
+                  />
+                </div>
+              ))}
+            </aside>
+          )}
         </div>
       ) : (
         <div
           className="grid min-h-0 flex-1 auto-rows-fr gap-3"
-          style={{ gridTemplateColumns: colunas(dosOutros.length) }}
+          style={{ gridTemplateColumns: colunas(naFaixa.length) }}
         >
-          {dosOutros.map((ref) => (
-            <Tile key={`${ref.participant.identity}-${ref.source}`} trackRef={ref} />
+          {naFaixa.map((ref) => (
+            <Tile
+              key={`${ref.participant.identity}-${ref.source}`}
+              trackRef={ref}
+              fixado={ref.participant.identity === fixado}
+              onFixar={onFixar}
+            />
           ))}
         </div>
       )}
 
       {/* Miniatura própria: canto inferior direito, acima da barra. */}
-      {propria && !vazio && (
+      {propria && propria !== emDestaque && (
         <div className="absolute right-5 bottom-5 aspect-video w-40 overflow-hidden rounded-lg shadow-xl sm:w-52">
-          <Tile trackRef={propria} />
+          <Tile trackRef={propria} fixado={propria.participant.identity === fixado} onFixar={onFixar} />
         </div>
       )}
     </div>

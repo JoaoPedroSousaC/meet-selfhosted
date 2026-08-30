@@ -16,6 +16,8 @@ vi.mock('@livekit/components-react', () => ({
   RoomAudioRenderer: () => null,
   useTracks: () => [],
   isTrackReference: () => true,
+  useParticipants: () => [],
+  useConnectionQualityIndicator: () => ({ quality: 'excellent' }),
   VideoTrack: () => null,
   // A BarraDeControles vive dentro da sala e consome estes.
   useLocalParticipant: () => ({
