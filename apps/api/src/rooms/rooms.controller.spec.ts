@@ -85,3 +85,77 @@ describe('RoomsController', () => {
     expect(rooms.listMine).toHaveBeenCalledWith('u1');
   });
 });
+
+describe('POST /rooms/:slug/token', () => {
+  let app: INestApplication;
+  let jwt: JwtService;
+  const rooms = { create: jest.fn(), listMine: jest.fn(), findBySlug: jest.fn() };
+  const users = { findSafeById: jest.fn() };
+  const livekit = { issueAccessToken: jest.fn(), wsUrl: 'ws://localhost:7880' };
+
+  beforeEach(async () => {
+    rooms.findBySlug.mockReset();
+    users.findSafeById.mockReset();
+    livekit.issueAccessToken.mockReset();
+    const moduleRef = await Test.createTestingModule({
+      imports: [JwtModule.register({ secret: SEGREDO })],
+      controllers: [RoomsController],
+      providers: [
+        { provide: RoomsService, useValue: rooms },
+        { provide: UsersService, useValue: users },
+        { provide: LivekitService, useValue: livekit },
+      ],
+    }).compile();
+    app = moduleRef.createNestApplication();
+    app.use(cookieParser());
+    await app.init();
+    jwt = moduleRef.get(JwtService);
+  });
+
+  afterEach(async () => {
+    await app.close();
+  });
+
+  function sessao(): string {
+    return `${SESSION_COOKIE}=${jwt.sign({ sub: 'u1', role: 'USER' })}`;
+  }
+
+  it('recusa sem sessão', async () => {
+    await request(app.getHttpServer()).post('/rooms/abc-defg-hij/token').expect(401);
+  });
+
+  it('responde 404 quando a sala não existe', async () => {
+    rooms.findBySlug.mockResolvedValue(null);
+    await request(app.getHttpServer())
+      .post('/rooms/nao-existe-ok/token')
+      .set('Cookie', sessao())
+      .expect(404);
+  });
+
+  it('devolve token e wsUrl, e nunca a api secret', async () => {
+    rooms.findBySlug.mockResolvedValue({ id: 'r1', slug: 'abc-defg-hij', name: 'Daily' });
+    users.findSafeById.mockResolvedValue({
+      id: 'u1',
+      email: 'joao@empresa.com',
+      name: 'João',
+      role: 'USER',
+    });
+    livekit.issueAccessToken.mockResolvedValue('jwt-do-livekit');
+
+    const res = await request(app.getHttpServer())
+      .post('/rooms/abc-defg-hij/token')
+      .set('Cookie', sessao())
+      .expect(200);
+
+    expect(res.body).toEqual({ token: 'jwt-do-livekit', wsUrl: 'ws://localhost:7880' });
+    expect(JSON.stringify(res.body)).not.toContain('devsecret');
+
+    // identity e o id do usuario, nunca um nome digitado: e o que torna o
+    // log da fatia 5 rastreavel a uma pessoa real.
+    expect(livekit.issueAccessToken).toHaveBeenCalledWith({
+      identity: 'u1',
+      name: 'João',
+      room: 'abc-defg-hij',
+    });
+  });
+});
