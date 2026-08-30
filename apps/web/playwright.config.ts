@@ -12,6 +12,9 @@ export default defineConfig({
         '--use-fake-device-for-media-stream',
         '--use-fake-ui-for-media-stream',
         '--autoplay-policy=no-user-gesture-required',
+        // Sem isto o Chromium abre o diálogo de escolha de janela ao
+        // compartilhar a tela e o teste trava esperando interação humana.
+        '--auto-select-desktop-capture-source=Entire screen',
       ],
     },
   },
