@@ -2,6 +2,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ControlBar } from './ControlBar';
+import { screenShareResolution } from './mediaOptions';
 
 const setMicrophoneEnabled = vi.fn();
 const setCameraEnabled = vi.fn();
@@ -95,9 +96,9 @@ describe('ControlBar', () => {
 
     expect(enabled).toBe(true);
     expect(options.video).toEqual({ displaySurface: 'monitor' });
-    // Full HD declarado, não herdado do padrão do navegador.
-    expect(options.resolution.width).toBe(1920);
-    expect(options.resolution.height).toBe(1080);
+    // Resolução da tela do apresentador, não o 1080p do padrão do navegador —
+    // reduzir antes de codificar é o que tirava a definição do texto.
+    expect(options.resolution).toEqual(screenShareResolution());
     expect(options.audio).toBe(false);
     expect(options.systemAudio).toBe('exclude');
     // Tela mostra texto: nitidez importa mais que fluidez.

@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { buildRoomOptions } from './mediaOptions';
+import { afterEach, describe, expect, it } from 'vitest';
+import { buildRoomOptions, screenShareResolution } from './mediaOptions';
 
 const withDevices = { videoDeviceId: 'cam1', audioDeviceId: 'mic1' };
 const withoutDevices = { videoDeviceId: null, audioDeviceId: null };
@@ -28,20 +28,29 @@ describe('buildRoomOptions', () => {
 
   it('liga adaptiveStream e dynacast', () => {
     const o = buildRoomOptions(withDevices);
-    expect(o.adaptiveStream).toBe(true);
+    expect(o.adaptiveStream).toBeTruthy();
     expect(o.dynacast).toBe(true);
   });
 
-  it('compartilha a tela em Full HD', () => {
+  it('pede a camada pelos pixels reais da tela de quem assiste', () => {
+    // Com o padrão do SDK, uma tela retina recebe metade dos pixels que tem.
+    expect(buildRoomOptions(withDevices).adaptiveStream).toEqual({ pixelDensity: 'screen' });
+  });
+
+  it('dá banda à apresentação para o texto continuar legível ao rolar', () => {
     const screen = buildRoomOptions(withDevices).publishDefaults?.screenShareEncoding;
-    expect(screen?.maxBitrate).toBe(2_500_000);
+    expect(screen?.maxBitrate ?? 0).toBeGreaterThanOrEqual(5_000_000);
     expect(screen?.maxFramerate).toBe(15);
   });
 
-  it('dá uma camada de queda à apresentação', () => {
+  it('prioriza a apresentação sobre a câmera na subida', () => {
+    const p = buildRoomOptions(withDevices).publishDefaults;
+    expect(p?.screenShareEncoding?.priority).toBe('high');
+  });
+
+  it('desce a apresentação por 720p antes de chegar a 360p', () => {
     const layers = buildRoomOptions(withDevices).publishDefaults?.screenShareSimulcastLayers ?? [];
-    expect(layers.length).toBeGreaterThanOrEqual(1);
-    expect(layers[0]?.encoding.maxBitrate ?? 0).toBeLessThan(600_000);
+    expect(layers.map((l) => l.height)).toEqual([360, 720]);
   });
 
   it('protege o áudio em rede com perda', () => {
@@ -60,5 +69,51 @@ describe('buildRoomOptions', () => {
     const o = buildRoomOptions(withoutDevices);
     expect(o.videoCaptureDefaults?.deviceId).toBeUndefined();
     expect(o.audioCaptureDefaults?.deviceId).toBeUndefined();
+  });
+});
+
+describe('screenShareResolution', () => {
+  const original = {
+    width: window.screen.width,
+    height: window.screen.height,
+    density: window.devicePixelRatio,
+  };
+
+  function pretendScreen(width: number, height: number, density: number): void {
+    Object.defineProperty(window.screen, 'width', { value: width, configurable: true });
+    Object.defineProperty(window.screen, 'height', { value: height, configurable: true });
+    Object.defineProperty(window, 'devicePixelRatio', { value: density, configurable: true });
+  }
+
+  afterEach(() => {
+    pretendScreen(original.width, original.height, original.density);
+  });
+
+  it('captura na resolução nativa em vez de reduzir para 1080p', () => {
+    pretendScreen(2560, 1440, 1);
+    const r = screenShareResolution();
+    expect(r.width).toBe(2560);
+    expect(r.height).toBe(1440);
+  });
+
+  it('conta os pixels reais de uma tela retina', () => {
+    pretendScreen(1280, 800, 2);
+    const r = screenShareResolution();
+    expect(r.width).toBe(2560);
+    expect(r.height).toBe(1600);
+  });
+
+  it('não passa do teto de captura, preservando a proporção', () => {
+    pretendScreen(3840, 2160, 1);
+    const r = screenShareResolution();
+    expect(r.width).toBe(2560);
+    expect(r.height).toBe(1440);
+  });
+
+  it('deixa a captura sem limite quando o navegador não sabe o tamanho da tela', () => {
+    pretendScreen(0, 0, 1);
+    const r = screenShareResolution();
+    expect(r.width).toBe(0);
+    expect(r.height).toBe(0);
   });
 });
