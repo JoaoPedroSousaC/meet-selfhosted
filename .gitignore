@@ -15,3 +15,5 @@ coverage/
 
 infra/caddy_data/
 infra/postgres_data/
+
+docs/superpowers/

@@ -4,9 +4,6 @@ Aplicativo de videoconferência self-hosted, para salas de até 20 participantes
 com painel administrativo somente leitura para acompanhar salas ativas e
 auditar histórico de participação.
 
-- **Design:** [`docs/superpowers/specs/2026-08-30-meet-selfhosted-design.md`](docs/superpowers/specs/2026-08-30-meet-selfhosted-design.md)
-- **Plano da fatia atual:** [`docs/superpowers/plans/`](docs/superpowers/plans/)
-
 ## Stack
 
 | Camada | Tecnologia |
