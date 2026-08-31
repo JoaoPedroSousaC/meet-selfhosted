@@ -118,6 +118,50 @@ test('sozinho na sala você vê a própria câmera', async ({ browser }) => {
   await contexto.close();
 });
 
+test('toca um som quando alguém entra e quando alguém sai', async ({ browser, request }) => {
+  await request.post('/api/auth/register', { data: CONVIDADO, failOnStatusCode: false });
+
+  const contextoA = await browser.newContext({ permissions: ['camera', 'microphone'] });
+  // Instrumentação só do teste: conta quantos osciladores a página criou.
+  // Cada aviso são duas notas, então dois osciladores por evento.
+  await contextoA.addInitScript(() => {
+    (window as unknown as { __notas: number }).__notas = 0;
+    const original = AudioContext.prototype.createOscillator;
+    AudioContext.prototype.createOscillator = function criar(this: AudioContext) {
+      (window as unknown as { __notas: number }).__notas += 1;
+      return original.call(this);
+    };
+  });
+
+  const paginaA = await contextoA.newPage();
+  await entrarNaConta(paginaA, ANFITRIAO);
+  await paginaA.getByLabel('Nome da sala').fill('Sons');
+  await paginaA.getByRole('button', { name: 'Criar sala' }).click();
+  await paginaA.waitForURL(/\/sala\//);
+  const slug = paginaA.url().split('/sala/')[1] ?? '';
+  await paginaA.getByRole('button', { name: 'Entrar na sala' }).click();
+  await expect(paginaA.getByTestId('tile-participante')).toHaveCount(1, { timeout: 45_000 });
+
+  const notas = async (): Promise<number> =>
+    paginaA.evaluate(() => (window as unknown as { __notas: number }).__notas);
+
+  // Entrar sozinho não toca nada: o evento é sobre os outros.
+  expect(await notas()).toBe(0);
+
+  const contextoB = await browser.newContext({ permissions: ['camera', 'microphone'] });
+  const paginaB = await contextoB.newPage();
+  await entrarNaConta(paginaB, CONVIDADO);
+  await paginaB.goto(`/sala/${slug}`);
+  await paginaB.getByRole('button', { name: 'Entrar na sala' }).click();
+
+  await expect.poll(notas, { timeout: 30_000 }).toBe(2);
+
+  await contextoB.close();
+  await expect.poll(notas, { timeout: 30_000 }).toBe(4);
+
+  await contextoA.close();
+});
+
 test('a mensagem de um chega ao outro', async ({ browser, request }) => {
   const { paginaA, paginaB, contextos } = await abrirSalaComDuasPessoas(browser, request);
 
