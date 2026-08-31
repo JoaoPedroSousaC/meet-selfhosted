@@ -8,6 +8,9 @@ coverage/
 .env
 .env.*
 !.env.example
+# .env.prod.example é um modelo sem segredos: a linha acima não o cobre porque
+# a exceção casa só com o nome exato.
+!.env.*.example
 
 .DS_Store
 .idea/
