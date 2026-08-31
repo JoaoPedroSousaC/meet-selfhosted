@@ -16,7 +16,7 @@ const DURACAO = 0.2;
  * amplitude linear: 0.2 soa bem mais que o triplo de 0.06, porque a percepção
  * de volume não é linear.
  */
-const VOLUME = 0.2;
+const VOLUME = 0.4;
 
 let contexto: AudioContext | null = null;
 
