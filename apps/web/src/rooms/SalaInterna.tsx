@@ -5,6 +5,7 @@ import { Chat } from './Chat';
 import { GradeDeVideo } from './GradeDeVideo';
 import { PainelDePessoas } from './PainelDePessoas';
 import { PreviaDeMensagem, type MensagemDePrevia } from './PreviaDeMensagem';
+import { useSonsDeParticipantes } from './useSonsDeParticipantes';
 import type { Layout } from './layout';
 
 type Props = {
@@ -20,6 +21,7 @@ type PainelLateral = 'nenhum' | 'chat' | 'pessoas';
  */
 export function SalaInterna({ slug, onSair }: Props): JSX.Element {
   const { chatMessages, send, isSending } = useChat();
+  useSonsDeParticipantes();
 
   const [painel, setPainel] = useState<PainelLateral>('nenhum');
   const [layout, setLayout] = useState<Layout>('automatico');

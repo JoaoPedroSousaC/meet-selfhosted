@@ -36,7 +36,7 @@ vi.mock('@livekit/components-react', () => ({
     activeDeviceId: '',
     setActiveMediaDevice: vi.fn(),
   }),
-  useRoomContext: () => ({ disconnect: vi.fn() }),
+  useRoomContext: () => ({ disconnect: vi.fn(), on: vi.fn(), off: vi.fn() }),
   useChat: () => ({ chatMessages: [], send: vi.fn(), isSending: false }),
 }));
 
