@@ -79,6 +79,34 @@ test('duas pessoas na mesma sala se veem', async ({ browser, request }) => {
   for (const c of contextos) await c.close();
 });
 
+test('sozinho na sala você vê a própria câmera', async ({ browser }) => {
+  const contexto = await browser.newContext({ permissions: ['camera', 'microphone'] });
+  const pagina = await contexto.newPage();
+
+  await entrarNaConta(pagina, ANFITRIAO);
+  await pagina.getByLabel('Nome da sala').fill('Sozinho');
+  await pagina.getByRole('button', { name: 'Criar sala' }).click();
+  await pagina.waitForURL(/\/sala\//);
+  await pagina.getByRole('button', { name: 'Entrar na sala' }).click();
+
+  // Um tile, com vídeo decodificando de verdade — e não só as iniciais.
+  await expect(pagina.getByTestId('tile-participante')).toHaveCount(1, { timeout: 45_000 });
+  await expect(pagina.getByText(/Você é a única pessoa aqui/)).toBeVisible();
+
+  await expect
+    .poll(
+      async () =>
+        pagina
+          .locator('[data-testid="tile-participante"] video')
+          .first()
+          .evaluate((v) => (v as HTMLVideoElement).videoWidth),
+      { timeout: 30_000 },
+    )
+    .toBeGreaterThan(0);
+
+  await contexto.close();
+});
+
 test('a mensagem de um chega ao outro', async ({ browser, request }) => {
   const { paginaA, paginaB, contextos } = await abrirSalaComDuasPessoas(browser, request);
 

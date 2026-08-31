@@ -1,1 +1,13 @@
 @import "tailwindcss";
+
+/* Barras do indicador de fala. Sob prefers-reduced-motion elas simplesmente
+   não animam — a presença do indicador já comunica quem está falando. */
+@keyframes falando {
+  0%,
+  100% {
+    transform: scaleY(0.4);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}

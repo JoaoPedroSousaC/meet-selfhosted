@@ -20,8 +20,12 @@ const tracks: Ref[] = [];
 
 vi.mock('./IndicadorDeConexao', () => ({ IndicadorDeConexao: () => null }));
 
+const localMock = { identity: 'eu', name: 'Eu', isMicrophoneEnabled: true };
+
 vi.mock('@livekit/components-react', () => ({
   useTracks: () => tracks,
+  useIsSpeaking: () => false,
+  useLocalParticipant: () => ({ localParticipant: localMock }),
   isTrackReference: (r: Ref) => r.publication !== undefined,
   VideoTrack: ({ trackRef }: { trackRef: Ref }) => (
     <video data-source={trackRef.source} data-identity={trackRef.participant.identity} />
@@ -54,16 +58,25 @@ beforeEach(() => {
 });
 
 describe('GradeDeVideo', () => {
-  it('avisa quando você é a única pessoa na sala', () => {
+  it('mostra a sua própria câmera quando você está sozinho', () => {
     tracks.push(propria());
     render(<GradeDeVideo layout="automatico" fixado={null} onFixar={vi.fn()} />);
-    expect(screen.getByText('Você é a única pessoa aqui')).toBeInTheDocument();
+
+    const tiles = screen.getAllByTestId('tile-participante');
+    expect(tiles).toHaveLength(1);
+    expect(tiles[0]?.querySelector('video')).toHaveAttribute('data-identity', 'eu');
   });
 
-  it('não mostra a miniatura própria quando não há mais ninguém', () => {
-    // Sozinho, a própria câmera já é o conteúdo central — repetir seria ruído.
+  it('avisa que você está sozinho sem esconder o vídeo', () => {
     tracks.push(propria());
     render(<GradeDeVideo layout="automatico" fixado={null} onFixar={vi.fn()} />);
+    expect(screen.getByText(/Você é a única pessoa aqui/)).toBeInTheDocument();
+  });
+
+  it('mostra as iniciais quando você está sozinho e sem câmera', () => {
+    // Sem track de câmera publicada não há vídeo para mostrar.
+    render(<GradeDeVideo layout="automatico" fixado={null} onFixar={vi.fn()} />);
+    expect(screen.getByText('E')).toBeInTheDocument();
     expect(screen.queryByTestId('tile-participante')).not.toBeInTheDocument();
   });
 
