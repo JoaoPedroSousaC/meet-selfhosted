@@ -1,0 +1,30 @@
+port: 7880
+bind_addresses:
+  - ""
+
+rtc:
+  # Faixa de portas UDP da mídia — uma por vCPU. Precisa estar aberta no
+  # firewall e publicada pelo compose.
+  udp_port: 50000-50019
+  tcp_port: 7881
+  # Anuncia o IP público da VPS aos navegadores (o oposto do dev, que forçava
+  # 127.0.0.1). É o que faz a mídia chegar de fora.
+  use_external_ip: true
+
+room:
+  auto_create: false
+  empty_timeout: 300
+
+# As chaves vêm do ambiente (keys_file lê um arquivo montado pelo compose a
+# partir das variáveis LIVEKIT_API_KEY/SECRET).
+key_file: /etc/livekit/keys.yaml
+
+logging:
+  level: info
+
+webhook:
+  # api_key é injetada pelo entrypoint (o LiveKit não interpola env no YAML).
+  api_key: __LIVEKIT_API_KEY__
+  urls:
+    # Rede interna do compose: o navegador nunca vê esta URL.
+    - http://api:3100/webhooks/livekit

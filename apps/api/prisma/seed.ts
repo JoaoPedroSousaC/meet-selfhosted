@@ -5,34 +5,49 @@ export const ADMIN_PADRAO = {
   email: 'admin@mail.com',
   name: 'Administrador',
   // Credencial de desenvolvimento, conhecida e publica. Por isso o seed
-  // recusa rodar em producao.
+  // recusa usa-la em producao.
   password: 'senha#123',
 } as const;
 
+/**
+ * Cria o primeiro admin.
+ *
+ * Em produção, a credencial vem de ADMIN_EMAIL/ADMIN_PASSWORD — é assim que o
+ * admin nasce numa VPS. A conta padrão (senha pública) só serve em dev, e o
+ * seed recusa cria-la em produção para ela nunca vazar para um servidor real.
+ */
 export async function semearAdmin(
   prisma: PrismaClient,
 ): Promise<{ email: string; criado: boolean }> {
-  if (process.env['NODE_ENV'] === 'production') {
+  const emailEnv = process.env['ADMIN_EMAIL'];
+  const senhaEnv = process.env['ADMIN_PASSWORD'];
+  const daEnv = emailEnv !== undefined && senhaEnv !== undefined;
+
+  if (!daEnv && process.env['NODE_ENV'] === 'production') {
     throw new Error(
-      'O seed cria uma conta com senha pública e conhecida — recusado em produção.',
+      'Em produção defina ADMIN_EMAIL e ADMIN_PASSWORD — a conta padrão tem senha pública.',
     );
   }
 
-  const existente = await prisma.user.findUnique({ where: { email: ADMIN_PADRAO.email } });
+  const email = daEnv ? (emailEnv as string) : ADMIN_PADRAO.email;
+  const password = daEnv ? (senhaEnv as string) : ADMIN_PADRAO.password;
+  const name = daEnv ? email : ADMIN_PADRAO.name;
+
+  const existente = await prisma.user.findUnique({ where: { email } });
   if (existente) {
-    return { email: ADMIN_PADRAO.email, criado: false };
+    return { email, criado: false };
   }
 
   await prisma.user.create({
     data: {
-      email: ADMIN_PADRAO.email,
-      name: ADMIN_PADRAO.name,
-      passwordHash: await hashPassword(ADMIN_PADRAO.password),
+      email,
+      name,
+      passwordHash: await hashPassword(password),
       role: 'ADMIN',
     },
   });
 
-  return { email: ADMIN_PADRAO.email, criado: true };
+  return { email, criado: true };
 }
 
 // Executado por `prisma db seed`. Ignorado quando o modulo e so importado.

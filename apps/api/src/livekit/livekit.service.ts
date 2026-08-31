@@ -21,13 +21,15 @@ export class LivekitService {
   private readonly receptor: WebhookReceiver;
 
   constructor(config: ConfigService) {
-    this.wsUrl = config.getOrThrow<string>('LIVEKIT_URL');
+    const urlInterna = config.getOrThrow<string>('LIVEKIT_URL');
+    // O que vai para o navegador: a URL pública, se houver; senão a interna.
+    this.wsUrl = config.get<string>('LIVEKIT_PUBLIC_URL') ?? urlInterna;
     this.apiKey = config.getOrThrow<string>('LIVEKIT_API_KEY');
     this.apiSecret = config.getOrThrow<string>('LIVEKIT_API_SECRET');
 
-    // O cliente fala HTTP com a API do servidor; o navegador é quem usa ws://.
+    // O cliente fala HTTP com o SFU pela rede interna; o navegador usa wsUrl.
     this.client = new RoomServiceClient(
-      this.wsUrl.replace(/^ws/, 'http'),
+      urlInterna.replace(/^ws/, 'http'),
       this.apiKey,
       this.apiSecret,
     );
