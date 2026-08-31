@@ -2,17 +2,21 @@ type Nota = { hz: number; atraso: number };
 
 const ENTRADA: Nota[] = [
   { hz: 587.33, atraso: 0 },
-  { hz: 880, atraso: 0.09 },
+  { hz: 880, atraso: 0.14 },
 ];
 
 const SAIDA: Nota[] = [
   { hz: 880, atraso: 0 },
-  { hz: 587.33, atraso: 0.09 },
+  { hz: 587.33, atraso: 0.14 },
 ];
 
-const DURACAO = 0.11;
-/** Discreto de propósito: é um aviso, não um alarme no meio de uma conversa. */
-const VOLUME = 0.06;
+const DURACAO = 0.2;
+/**
+ * Audível sobre a conversa, sem virar alarme. Vale lembrar que o número é
+ * amplitude linear: 0.2 soa bem mais que o triplo de 0.06, porque a percepção
+ * de volume não é linear.
+ */
+const VOLUME = 0.2;
 
 let contexto: AudioContext | null = null;
 

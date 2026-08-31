@@ -123,7 +123,8 @@ test('toca um som quando alguém entra e quando alguém sai', async ({ browser, 
 
   const contextoA = await browser.newContext({ permissions: ['camera', 'microphone'] });
   // Instrumentação só do teste: conta quantos osciladores a página criou.
-  // Cada aviso são duas notas, então dois osciladores por evento.
+  // Cada aviso são duas notas, então dois osciladores por evento — contando
+  // a própria entrada, a de quem chega e a saída de quem vai embora.
   await contextoA.addInitScript(() => {
     (window as unknown as { __notas: number }).__notas = 0;
     const original = AudioContext.prototype.createOscillator;
@@ -145,8 +146,8 @@ test('toca um som quando alguém entra e quando alguém sai', async ({ browser, 
   const notas = async (): Promise<number> =>
     paginaA.evaluate(() => (window as unknown as { __notas: number }).__notas);
 
-  // Entrar sozinho não toca nada: o evento é sobre os outros.
-  expect(await notas()).toBe(0);
+  // A própria entrada toca: é a confirmação de que você conectou.
+  await expect.poll(notas, { timeout: 20_000 }).toBe(2);
 
   const contextoB = await browser.newContext({ permissions: ['camera', 'microphone'] });
   const paginaB = await contextoB.newPage();
@@ -154,10 +155,12 @@ test('toca um som quando alguém entra e quando alguém sai', async ({ browser, 
   await paginaB.goto(`/sala/${slug}`);
   await paginaB.getByRole('button', { name: 'Entrar na sala' }).click();
 
-  await expect.poll(notas, { timeout: 30_000 }).toBe(2);
+  // Alguém entrou: mais duas notas.
+  await expect.poll(notas, { timeout: 30_000 }).toBe(4);
 
   await contextoB.close();
-  await expect.poll(notas, { timeout: 30_000 }).toBe(4);
+  // Essa pessoa saiu: mais duas.
+  await expect.poll(notas, { timeout: 30_000 }).toBe(6);
 
   await contextoA.close();
 });
