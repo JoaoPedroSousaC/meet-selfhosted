@@ -81,15 +81,29 @@ describe('BarraDeControles', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Apresentar agora' }));
     await userEvent.click(screen.getByRole('menuitem', { name: 'A tela inteira' }));
 
-    expect(setScreenShareEnabled).toHaveBeenCalledWith(true, {
-      video: { displaySurface: 'monitor' },
-      audio: false,
-      systemAudio: 'exclude',
-      // Tela mostra texto: nitidez importa mais que fluidez.
-      contentHint: 'detail',
-      // A própria aba sai do seletor do navegador.
-      selfBrowserSurface: 'exclude',
-    });
+    const [ligado, opcoes] = setScreenShareEnabled.mock.calls[0] as [
+      boolean,
+      {
+        video: { displaySurface: string };
+        resolution: { width: number; height: number };
+        audio: boolean;
+        systemAudio: string;
+        contentHint: string;
+        selfBrowserSurface: string;
+      },
+    ];
+
+    expect(ligado).toBe(true);
+    expect(opcoes.video).toEqual({ displaySurface: 'monitor' });
+    // Full HD declarado, não herdado do padrão do navegador.
+    expect(opcoes.resolution.width).toBe(1920);
+    expect(opcoes.resolution.height).toBe(1080);
+    expect(opcoes.audio).toBe(false);
+    expect(opcoes.systemAudio).toBe('exclude');
+    // Tela mostra texto: nitidez importa mais que fluidez.
+    expect(opcoes.contentHint).toBe('detail');
+    // A própria aba sai do seletor do navegador.
+    expect(opcoes.selfBrowserSurface).toBe('exclude');
   });
 
   it('usa content hint de movimento ao apresentar uma aba', async () => {

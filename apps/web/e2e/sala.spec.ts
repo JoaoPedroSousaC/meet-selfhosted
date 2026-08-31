@@ -229,6 +229,73 @@ test('publica o vídeo em várias qualidades e com bitrate alto', async ({ brows
   await contextoB.close();
 });
 
+test('apresenta a tela em Full HD', async ({ browser, request }) => {
+  await request.post('/api/auth/register', { data: CONVIDADO, failOnStatusCode: false });
+
+  const contextoA = await browser.newContext({ permissions: ['camera', 'microphone'] });
+  await contextoA.addInitScript(() => {
+    (window as unknown as { __pcs: RTCPeerConnection[] }).__pcs = [];
+    const Original = RTCPeerConnection;
+    class Rastreada extends Original {
+      constructor(...args: ConstructorParameters<typeof RTCPeerConnection>) {
+        super(...args);
+        (window as unknown as { __pcs: RTCPeerConnection[] }).__pcs.push(this);
+      }
+    }
+    (window as unknown as { RTCPeerConnection: unknown }).RTCPeerConnection = Rastreada;
+  });
+
+  const paginaA = await contextoA.newPage();
+  await entrarNaConta(paginaA, ANFITRIAO);
+  await paginaA.getByLabel('Nome da sala').fill('FullHD');
+  await paginaA.getByRole('button', { name: 'Criar sala' }).click();
+  await paginaA.waitForURL(/\/sala\//);
+  const slug = paginaA.url().split('/sala/')[1] ?? '';
+  await paginaA.getByRole('button', { name: 'Entrar na sala' }).click();
+
+  const contextoB = await browser.newContext({ permissions: ['camera', 'microphone'] });
+  const paginaB = await contextoB.newPage();
+  await entrarNaConta(paginaB, CONVIDADO);
+  await paginaB.goto(`/sala/${slug}`);
+  await paginaB.getByRole('button', { name: 'Entrar na sala' }).click();
+  await expect(paginaB.getByTestId('tile-participante')).toHaveCount(2, { timeout: 45_000 });
+
+  await paginaA.getByRole('button', { name: 'Apresentar agora' }).click();
+  await paginaA.getByRole('menuitem', { name: 'A tela inteira' }).click();
+  await expect(paginaB.getByTestId('palco')).toBeVisible({ timeout: 30_000 });
+
+  // Lê a track de tela publicada: o que foi pedido ao navegador e o que o
+  // WebRTC autorizou de banda.
+  const apresentacao = async (): Promise<{ bitrates: number[]; altura: number } | null> =>
+    paginaA.evaluate(() => {
+      const pcs = (window as unknown as { __pcs: RTCPeerConnection[] }).__pcs;
+      for (const pc of pcs) {
+        for (const remetente of pc.getSenders()) {
+          const track = remetente.track;
+          if (track?.kind !== 'video') continue;
+          const config = track.getSettings();
+          // A track de tela pede altura muito maior que a da webcam.
+          if ((config.height ?? 0) < 700) continue;
+          return {
+            bitrates: remetente.getParameters().encodings.map((e) => e.maxBitrate ?? 0),
+            altura: config.height ?? 0,
+          };
+        }
+      }
+      return null;
+    });
+
+  await expect.poll(apresentacao, { timeout: 30_000 }).not.toBeNull();
+  const medido = await apresentacao();
+
+  // 2,5 Mbps é o preset 1080p15: bem acima do vídeo de câmera.
+  expect(Math.max(...(medido?.bitrates ?? [0]))).toBeGreaterThanOrEqual(2_500_000);
+  expect(medido?.altura ?? 0).toBeGreaterThanOrEqual(1080);
+
+  await contextoA.close();
+  await contextoB.close();
+});
+
 test('a mensagem de um chega ao outro', async ({ browser, request }) => {
   const { paginaA, paginaB, contextos } = await abrirSalaComDuasPessoas(browser, request);
 

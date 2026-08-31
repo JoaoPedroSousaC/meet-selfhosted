@@ -38,11 +38,20 @@ describe('montarOpcoesDaSala', () => {
     expect(o.dynacast).toBe(true);
   });
 
-  it('prioriza resolução na tela compartilhada', () => {
+  it('compartilha a tela em Full HD', () => {
     // Apresentação é texto parado: nitidez vale mais que quadros por segundo.
     const tela = montarOpcoesDaSala(comDispositivos).publishDefaults?.screenShareEncoding;
-    expect(tela?.maxBitrate ?? 0).toBeGreaterThanOrEqual(1_500_000);
-    expect(tela?.maxFramerate ?? 99).toBeLessThanOrEqual(15);
+    expect(tela?.maxBitrate).toBe(2_500_000);
+    expect(tela?.maxFramerate).toBe(15);
+  });
+
+  it('dá uma camada de queda à apresentação', () => {
+    // Sem ela, quem está com a rede ruim não recebe a tela em vez de
+    // recebê-la menor.
+    const camadas =
+      montarOpcoesDaSala(comDispositivos).publishDefaults?.screenShareSimulcastLayers ?? [];
+    expect(camadas.length).toBeGreaterThanOrEqual(1);
+    expect(camadas[0]?.encoding.maxBitrate ?? 0).toBeLessThan(600_000);
   });
 
   it('protege o áudio em rede com perda', () => {
