@@ -95,12 +95,12 @@ describe('PainelDePessoas', () => {
     pessoas.push(pessoa('u1', 'Ana'));
     const onFixar = renderizar();
     await userEvent.click(screen.getByRole('button', { name: 'Fixar Ana' }));
-    expect(onFixar).toHaveBeenCalledWith('u1');
+    expect(onFixar).toHaveBeenCalledWith('u1|camera');
   });
 
   it('desafixa quem já está fixado', async () => {
     pessoas.push(pessoa('u1', 'Ana'));
-    const onFixar = renderizar('u1');
+    const onFixar = renderizar('u1|camera');
     await userEvent.click(screen.getByRole('button', { name: 'Desafixar Ana' }));
     expect(onFixar).toHaveBeenCalledWith(null);
   });

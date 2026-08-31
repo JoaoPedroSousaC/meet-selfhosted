@@ -121,9 +121,55 @@ describe('GradeDeVideo', () => {
   it('fixar uma pessoa a promove a palco, acima da apresentação', async () => {
     // Fixar é um pedido explícito de quem assiste; ganha da apresentação.
     tracks.push(propria(), camera('u1', 'Ana'), tela('u2', 'Bruno'));
-    render(<GradeDeVideo layout="automatico" fixado="u1" onFixar={vi.fn()} />);
+    render(<GradeDeVideo layout="automatico" fixado="u1|camera" onFixar={vi.fn()} />);
 
     expect(screen.getByText('Ana está fixado na sua tela')).toBeInTheDocument();
+  });
+
+  it('fixar alguém não faz a apresentação sumir', async () => {
+    // Ela desce para a faixa, de onde dá para fixá-la por sua vez.
+    tracks.push(propria(), camera('u1', 'Ana'), tela('u2', 'Bruno'));
+    render(<GradeDeVideo layout="automatico" fixado="u1|camera" onFixar={vi.fn()} />);
+
+    expect(screen.getByRole('button', { name: 'Fixar tela de Bruno' })).toBeInTheDocument();
+  });
+
+  it('dá para desafixar a partir do palco', async () => {
+    // Sem isto a pessoa fica presa: o alfinete do tile sai de cena junto com
+    // o tile que virou palco.
+    const onFixar = vi.fn();
+    tracks.push(propria(), camera('u1', 'Ana'), tela('u2', 'Bruno'));
+    render(<GradeDeVideo layout="automatico" fixado="u1|camera" onFixar={onFixar} />);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Desafixar Ana' }));
+    expect(onFixar).toHaveBeenCalledWith(null);
+  });
+
+  it('dá para fixar a apresentação', async () => {
+    const onFixar = vi.fn();
+    tracks.push(propria(), camera('u1', 'Ana'), tela('u2', 'Bruno'));
+    render(<GradeDeVideo layout="automatico" fixado="u1|camera" onFixar={onFixar} />);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Fixar tela de Bruno' }));
+    expect(onFixar).toHaveBeenCalledWith('u2|screen_share');
+  });
+
+  it('a apresentação fixada vai para o palco', () => {
+    tracks.push(propria(), camera('u1', 'Ana'), tela('u2', 'Bruno'));
+    render(<GradeDeVideo layout="automatico" fixado="u2|screen_share" onFixar={vi.fn()} />);
+
+    const palco = screen.getByTestId('palco');
+    expect(palco.querySelector('video')).toHaveAttribute('data-source', 'screen_share');
+  });
+
+  it('não devolve a própria tela nem quando ela desce para a faixa', () => {
+    // O espelho infinito vale igual em miniatura.
+    tracks.push(propria(), camera('u1', 'Ana'), telaPropria());
+    render(<GradeDeVideo layout="automatico" fixado="u1|camera" onFixar={vi.fn()} />);
+
+    expect(screen.getByText('Sua tela')).toBeInTheDocument();
+    const videos = screen.getAllByTestId('tile-participante');
+    expect(videos.some((t) => t.querySelector('video[data-source="screen_share"]'))).toBe(false);
   });
 
   it('no mosaico a apresentação não vira palco', () => {
@@ -148,7 +194,7 @@ describe('GradeDeVideo', () => {
     render(<GradeDeVideo layout="automatico" fixado={null} onFixar={onFixar} />);
 
     await userEvent.click(screen.getByRole('button', { name: 'Fixar Ana' }));
-    expect(onFixar).toHaveBeenCalledWith('u1');
+    expect(onFixar).toHaveBeenCalledWith('u1|camera');
   });
 
   it('não devolve a sua própria tela para você', async () => {

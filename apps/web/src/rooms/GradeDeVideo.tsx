@@ -10,6 +10,7 @@ import {
 import { IndicadorDeConexao } from './IndicadorDeConexao';
 import { IndicadorDeFala } from './IndicadorDeFala';
 import { IconeAlfinete } from './PainelDePessoas';
+import { chaveDe } from './fixacao';
 import type { Layout } from './layout';
 
 // Referência com track de verdade. useTracks devolve também placeholders —
@@ -24,6 +25,21 @@ type Props = {
 
 function nomeDe(ref: TrackRef): string {
   return ref.participant.name || ref.participant.identity;
+}
+
+/** Rótulo do item: a tela de alguém não é a pessoa, e fixar uma não é a outra. */
+function rotuloDe(ref: TrackRef): string {
+  if (ref.source !== Track.Source.ScreenShare) return nomeDe(ref);
+  return ref.participant.isLocal ? 'Sua tela' : `tela de ${nomeDe(ref)}`;
+}
+
+function chaveDoRef(ref: TrackRef): string {
+  return chaveDe(ref.participant.identity, String(ref.source));
+}
+
+/** A própria tela nunca volta como vídeo: em qualquer tamanho é espelho. */
+function ehPropriaTela(ref: TrackRef): boolean {
+  return ref.source === Track.Source.ScreenShare && ref.participant.isLocal;
 }
 
 function iniciais(nome: string): string {
@@ -51,9 +67,10 @@ function Tile({
   fixado: boolean;
   onFixar: (identity: string | null) => void;
 }): JSX.Element {
-  const nome = nomeDe(trackRef);
-  const mudo = trackRef.participant.isMicrophoneEnabled === false;
-  const falando = useIsSpeaking(trackRef.participant);
+  const nome = rotuloDe(trackRef);
+  const ehTela = trackRef.source === Track.Source.ScreenShare;
+  const mudo = !ehTela && trackRef.participant.isMicrophoneEnabled === false;
+  const falando = !ehTela && useIsSpeaking(trackRef.participant);
 
   return (
     <div
@@ -67,12 +84,28 @@ function Tile({
       }`}
       data-testid="tile-participante"
     >
-      <VideoTrack trackRef={trackRef} className="h-full w-full object-cover" />
+      {ehPropriaTela(trackRef) ? (
+        // Só o ícone: o rótulo embaixo já diz que é a sua tela, e repetir a
+        // frase no meio do tile seria dizer duas vezes a mesma coisa.
+        <div className="flex h-full w-full items-center justify-center bg-[#5f6368] text-[#9aa0a6]">
+          <svg viewBox="0 0 24 24" className="h-6 w-6" aria-hidden="true">
+            <path
+              d="M20 4H4a2 2 0 00-2 2v10a2 2 0 002 2h5v2h6v-2h5a2 2 0 002-2V6a2 2 0 00-2-2zm0 12H4V6h16v10z"
+              fill="currentColor"
+            />
+          </svg>
+        </div>
+      ) : (
+        <VideoTrack
+          trackRef={trackRef}
+          className={`h-full w-full ${ehTela ? 'object-contain' : 'object-cover'}`}
+        />
+      )}
 
       <button
         type="button"
         aria-label={fixado ? `Desafixar ${nome}` : `Fixar ${nome}`}
-        onClick={() => onFixar(fixado ? null : trackRef.participant.identity)}
+        onClick={() => onFixar(fixado ? null : chaveDoRef(trackRef))}
         className={`absolute top-2 right-2 flex h-8 w-8 items-center justify-center rounded-full transition focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-white focus-visible:outline-none ${
           fixado
             ? 'bg-[#8ab4f8] text-[#202124] opacity-100'
@@ -118,17 +151,17 @@ export function GradeDeVideo({ layout, fixado, onFixar }: Props): JSX.Element {
   const propria = cameras.find((t) => t.participant.isLocal);
   const dosOutros = cameras.filter((t) => !t.participant.isLocal);
 
-  const cameraFixada = fixado ? cameras.find((t) => t.participant.identity === fixado) : undefined;
+  const itemFixado = fixado ? publicadas.find((t) => chaveDoRef(t) === fixado) : undefined;
 
   // Fixar manda: ganha da apresentação e do layout escolhido, porque foi um
   // pedido explícito de quem está assistindo.
-  const emDestaque = cameraFixada ?? (layout === 'mosaico' ? undefined : tela);
+  const emDestaque = itemFixado ?? (layout === 'mosaico' ? undefined : tela);
   const usarPalco = emDestaque !== undefined;
 
   // Sozinho, a própria câmera é o conteúdo — e não uma miniatura no canto de
   // uma tela vazia. É assim que se confere o próprio enquadramento enquanto
   // espera alguém entrar.
-  if (!tela && dosOutros.length === 0 && !cameraFixada) {
+  if (!tela && dosOutros.length === 0 && !itemFixado) {
     const nomeLocal = localParticipant.name || localParticipant.identity || '·';
 
     return (
@@ -155,26 +188,46 @@ export function GradeDeVideo({ layout, fixado, onFixar }: Props): JSX.Element {
     );
   }
 
-  // No destaque, o resto some da tela. Nos outros modos, vira faixa.
+  // No destaque, o resto some da tela. Nos outros modos, vira faixa — e a
+  // faixa leva tudo o que não está no palco, apresentação inclusive. Antes só
+  // levava câmeras, então fixar alguém fazia a tela compartilhada sumir sem
+  // deixar caminho de volta.
   const naFaixa =
     layout === 'destaque'
       ? []
-      : usarPalco
-        ? cameras.filter((t) => t !== emDestaque && !t.participant.isLocal)
-        : dosOutros;
+      : publicadas.filter(
+          (t) =>
+            t !== emDestaque &&
+            !(t.source === Track.Source.Camera && t.participant.isLocal),
+        );
 
   return (
     <div className="relative flex min-h-0 flex-1 flex-col p-3">
       {usarPalco ? (
         <div className="flex min-h-0 flex-1 flex-col gap-3 lg:flex-row">
           <section className="flex min-h-0 min-w-0 flex-1 flex-col" data-testid="palco">
-            <p className="mb-1.5 text-xs text-[#9aa0a6]">
-              {cameraFixada
-                ? `${nomeDe(cameraFixada)} está fixado na sua tela`
-                : emDestaque.participant.isLocal
-                  ? 'Você está compartilhando a tela'
-                  : `${nomeDe(emDestaque)} está compartilhando a tela`}
-            </p>
+            <div className="mb-1.5 flex items-center gap-3">
+              <p className="text-xs text-[#9aa0a6]">
+                {itemFixado
+                  ? `${rotuloDe(itemFixado)} está fixado na sua tela`
+                  : emDestaque.participant.isLocal
+                    ? 'Você está compartilhando a tela'
+                    : `${nomeDe(emDestaque)} está compartilhando a tela`}
+              </p>
+              {itemFixado && (
+                // Sem este botão a pessoa fica presa: o alfinete do tile sai
+                // de cena junto com o tile que virou palco.
+                <button
+                  type="button"
+                  aria-label={`Desafixar ${rotuloDe(itemFixado)}`}
+                  onClick={() => onFixar(null)}
+                  className="flex items-center gap-1 rounded-full bg-[#3c4043] px-3 py-1 text-xs text-[#e8eaed] transition hover:bg-[#5f6368] focus-visible:ring-2 focus-visible:ring-[#8ab4f8] focus-visible:outline-none"
+                >
+                  <IconeAlfinete />
+                  Desafixar
+                </button>
+              )}
+            </div>
             <div className="min-h-0 flex-1 overflow-hidden rounded-lg bg-black">
               {emDestaque.source === Track.Source.ScreenShare &&
               emDestaque.participant.isLocal ? (
@@ -203,14 +256,10 @@ export function GradeDeVideo({ layout, fixado, onFixar }: Props): JSX.Element {
             <aside className="flex shrink-0 gap-3 overflow-x-auto lg:w-52 lg:flex-col lg:overflow-x-visible lg:overflow-y-auto">
               {naFaixa.map((ref) => (
                 <div
-                  key={`${ref.participant.identity}-${ref.source}`}
+                  key={chaveDoRef(ref)}
                   className="aspect-video w-36 shrink-0 lg:w-full"
                 >
-                  <Tile
-                    trackRef={ref}
-                    fixado={ref.participant.identity === fixado}
-                    onFixar={onFixar}
-                  />
+                  <Tile trackRef={ref} fixado={chaveDoRef(ref) === fixado} onFixar={onFixar} />
                 </div>
               ))}
             </aside>
@@ -223,9 +272,9 @@ export function GradeDeVideo({ layout, fixado, onFixar }: Props): JSX.Element {
         >
           {naFaixa.map((ref) => (
             <Tile
-              key={`${ref.participant.identity}-${ref.source}`}
+              key={chaveDoRef(ref)}
               trackRef={ref}
-              fixado={ref.participant.identity === fixado}
+              fixado={chaveDoRef(ref) === fixado}
               onFixar={onFixar}
             />
           ))}
@@ -235,7 +284,7 @@ export function GradeDeVideo({ layout, fixado, onFixar }: Props): JSX.Element {
       {/* Miniatura própria: canto inferior direito, acima da barra. */}
       {propria && propria !== emDestaque && (
         <div className="absolute right-5 bottom-5 aspect-video w-40 overflow-hidden rounded-lg shadow-xl sm:w-52">
-          <Tile trackRef={propria} fixado={propria.participant.identity === fixado} onFixar={onFixar} />
+          <Tile trackRef={propria} fixado={chaveDoRef(propria) === fixado} onFixar={onFixar} />
         </div>
       )}
     </div>

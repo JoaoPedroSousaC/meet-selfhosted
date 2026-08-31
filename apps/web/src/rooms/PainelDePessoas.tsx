@@ -2,6 +2,7 @@ import type { JSX } from 'react';
 import { useParticipants } from '@livekit/components-react';
 import { IndicadorDeConexao } from './IndicadorDeConexao';
 import { IndicadorDeFala } from './IndicadorDeFala';
+import { chaveDaCamera } from './fixacao';
 
 type Props = {
   aberto: boolean;
@@ -41,7 +42,7 @@ export function PainelDePessoas({ aberto, onFechar, fixado, onFixar }: Props): J
       <ul className="flex-1 overflow-y-auto px-2 pb-3">
         {pessoas.map((p) => {
           const nome = p.name || p.identity;
-          const estaFixada = fixado === p.identity;
+          const estaFixada = fixado === chaveDaCamera(p.identity);
 
           return (
             <li
@@ -79,7 +80,7 @@ export function PainelDePessoas({ aberto, onFechar, fixado, onFixar }: Props): J
               <button
                 type="button"
                 aria-label={estaFixada ? `Desafixar ${nome}` : `Fixar ${nome}`}
-                onClick={() => onFixar(estaFixada ? null : p.identity)}
+                onClick={() => onFixar(estaFixada ? null : chaveDaCamera(p.identity))}
                 className={`flex h-8 w-8 items-center justify-center rounded-full transition focus-visible:ring-2 focus-visible:ring-[#1a73e8] focus-visible:outline-none ${
                   estaFixada
                     ? 'bg-[#1a73e8] text-white'
