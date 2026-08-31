@@ -5,6 +5,7 @@ import { useSonsDeParticipantes } from './useSonsDeParticipantes';
 
 const ouvintes = new Map<string, () => void>();
 const sala = {
+  state: 'connecting' as string,
   on: vi.fn((evento: string, fn: () => void) => {
     ouvintes.set(evento, fn);
     return sala;
@@ -27,6 +28,7 @@ vi.mock('./sons', () => ({
 }));
 
 beforeEach(() => {
+  sala.state = 'connecting';
   ouvintes.clear();
   sala.on.mockClear();
   sala.off.mockClear();
@@ -49,10 +51,36 @@ describe('useSonsDeParticipantes', () => {
     expect(tocarEntrada).not.toHaveBeenCalled();
   });
 
-  it('não toca nada só por entrar numa sala que já tem gente', () => {
-    // Os eventos são de mudança: quem já estava lá não dispara nada.
+  it('toca a entrada quando você mesmo conecta', () => {
+    // A confirmação de que você entrou de fato.
     renderHook(() => useSonsDeParticipantes());
     expect(tocarEntrada).not.toHaveBeenCalled();
+
+    ouvintes.get(RoomEvent.Connected)?.();
+    expect(tocarEntrada).toHaveBeenCalledTimes(1);
+  });
+
+  it('toca a entrada mesmo se a conexão já estava pronta ao montar', () => {
+    // Corrida real: o LiveKit pode conectar antes do componente montar, e o
+    // evento Connected já teria passado.
+    sala.state = 'connected';
+    renderHook(() => useSonsDeParticipantes());
+    expect(tocarEntrada).toHaveBeenCalledTimes(1);
+  });
+
+  it('não repete o som da própria entrada', () => {
+    sala.state = 'connected';
+    renderHook(() => useSonsDeParticipantes());
+    ouvintes.get(RoomEvent.Connected)?.();
+    expect(tocarEntrada).toHaveBeenCalledTimes(1);
+  });
+
+  it('não toca uma vez por pessoa que já estava na sala', () => {
+    // Os eventos de participante são de mudança: quem já estava lá quando
+    // você chegou não dispara nada.
+    sala.state = 'connected';
+    renderHook(() => useSonsDeParticipantes());
+    expect(tocarEntrada).toHaveBeenCalledTimes(1);
     expect(tocarSaida).not.toHaveBeenCalled();
   });
 
@@ -61,5 +89,6 @@ describe('useSonsDeParticipantes', () => {
     unmount();
     expect(sala.off).toHaveBeenCalledWith(RoomEvent.ParticipantConnected, expect.any(Function));
     expect(sala.off).toHaveBeenCalledWith(RoomEvent.ParticipantDisconnected, expect.any(Function));
+    expect(sala.off).toHaveBeenCalledWith(RoomEvent.Connected, expect.any(Function));
   });
 });
