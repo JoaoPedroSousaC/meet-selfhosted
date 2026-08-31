@@ -371,6 +371,31 @@ test('fixar alguém promove a pessoa ao palco', async ({ browser, request }) => 
   for (const c of contextos) await c.close();
 });
 
+test('fixar alguém não perde a apresentação, e dá para desafixar', async ({
+  browser,
+  request,
+}) => {
+  const { paginaA, paginaB, contextos } = await abrirSalaComDuasPessoas(browser, request);
+  await expect(paginaB.getByTestId('tile-participante')).toHaveCount(2, { timeout: 45_000 });
+
+  // A apresenta; B vê o palco.
+  await paginaA.getByRole('button', { name: 'Apresentar agora' }).click();
+  await paginaA.getByRole('menuitem', { name: 'A tela inteira' }).click();
+  await expect(paginaB.getByTestId('palco')).toBeVisible({ timeout: 30_000 });
+
+  // B fixa a pessoa: o palco passa a ser ela, mas a apresentação continua
+  // acessível na faixa em vez de sumir.
+  await paginaB.getByRole('button', { name: /^Fixar (?!tela)/ }).first().click();
+  await expect(paginaB.getByText(/está fixado na sua tela/)).toBeVisible({ timeout: 15_000 });
+  await expect(paginaB.getByRole('button', { name: /^Fixar tela de/ })).toBeVisible();
+
+  // E dá para voltar: o botão de desafixar vive no próprio palco.
+  await paginaB.getByRole('button', { name: /^Desafixar/ }).click();
+  await expect(paginaB.getByText(/está compartilhando a tela/)).toBeVisible({ timeout: 15_000 });
+
+  for (const c of contextos) await c.close();
+});
+
 test('a tela compartilhada vira palco para o outro', async ({ browser, request }) => {
   const { paginaA, paginaB, contextos } = await abrirSalaComDuasPessoas(browser, request);
 
