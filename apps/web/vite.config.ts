@@ -8,7 +8,9 @@ export default defineConfig({
     port: 5173,
     proxy: {
       '/api': {
-        target: 'http://localhost:3100',
+        // Em container a API é outro serviço do compose (http://api:3100); no
+        // host, é a porta local. Por isso o alvo vem do ambiente.
+        target: process.env['API_PROXY_TARGET'] ?? 'http://localhost:3100',
         changeOrigin: true,
         rewrite: (path) => path.replace(/^\/api/, ''),
       },

@@ -29,5 +29,7 @@ logging:
 webhook:
   api_key: devkey
   urls:
-    # host.docker.internal: o LiveKit roda em container e a API roda no host.
-    - http://host.docker.internal:3100/webhooks/livekit
+    # Rede interna do compose: LiveKit e API sao vizinhos, o navegador nunca ve
+    # esta URL. (Antes era host.docker.internal, que no Linux nao resolve sem
+    # extra_hosts — os webhooks nao chegavam e o painel ficava vazio.)
+    - http://api:3100/webhooks/livekit
