@@ -1,7 +1,7 @@
 import type { JSX, ReactNode } from 'react';
 import { useLocalParticipant, useRoomContext } from '@livekit/components-react';
-import { ScreenSharePresets } from 'livekit-client';
 import { PresentMenu, type PresentRequest } from './PresentMenu';
+import { screenShareResolution } from './mediaOptions';
 import { DeviceSelector } from './DeviceSelector';
 import { LayoutSelector } from './LayoutSelector';
 import type { Layout } from './layout';
@@ -70,10 +70,10 @@ export function ControlBar({
       // displaySurface é uma dica: abre o diálogo do navegador já na aba certa,
       // mas a escolha final continua sendo de quem compartilha.
       video: { displaySurface: surface },
-      // Declarado em vez de herdado: o padrão do navegador é 1080, mas em
-      // Safari não é, e depender de padrão que varia dá resultado diferente
-      // por navegador sem aviso.
-      resolution: ScreenSharePresets.h1080fps15.resolution,
+      // Declarado em vez de herdado: o padrão do navegador é 1080 — e 1080
+      // fixo reamostra a imagem de quem tem monitor maior. Aqui vai a
+      // resolução real da tela do apresentador.
+      resolution: screenShareResolution(),
       audio: withAudio,
       systemAudio: withAudio ? 'include' : 'exclude',
       contentHint: surface === 'browser' ? 'motion' : 'detail',

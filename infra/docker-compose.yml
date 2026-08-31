@@ -1,5 +1,10 @@
 name: meet
 
+# Desenvolvimento: os quatro serviços sobem juntos. O código-fonte entra por
+# bind mount de subdiretórios (nunca a raiz do repo), então as node_modules
+# instaladas na imagem continuam intactas e o watch do Nest e o HMR do Vite
+# funcionam como se estivessem no host.
+
 services:
   postgres:
     image: postgres:16-alpine
@@ -31,6 +36,59 @@ services:
       - "7882-7892:7882-7892/udp"
     volumes:
       - ./livekit.yaml:/etc/livekit.yaml:ro
+
+  api:
+    build:
+      context: ..
+      dockerfile: apps/api/Dockerfile
+      target: dev
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      livekit:
+        condition: service_started
+    ports:
+      - "3100:3100"
+    environment:
+      NODE_ENV: development
+      PORT: 3100
+      DATABASE_URL: postgresql://meet:meet@postgres:5432/meet?schema=public
+      # Interna: a API fala com o SFU pela rede do compose.
+      LIVEKIT_URL: ws://livekit:7880
+      # Publica: o navegador roda no host, entao usa a porta publicada.
+      LIVEKIT_PUBLIC_URL: ws://localhost:7880
+      # Segredos de dev, os mesmos de livekit.yaml e .env.example. Publicos de
+      # proposito — producao usa infra/.env, nunca estes.
+      LIVEKIT_API_KEY: devkey
+      LIVEKIT_API_SECRET: devsecretdevsecretdevsecretdevsecret
+      JWT_SECRET: devjwtsecretdevjwtsecretdevjwtsecret
+      SESSION_TTL_HOURS: 12
+    volumes:
+      - ../apps/api/src:/repo/apps/api/src
+      - ../apps/api/prisma:/repo/apps/api/prisma
+      - ../apps/api/nest-cli.json:/repo/apps/api/nest-cli.json:ro
+      - ../apps/api/tsconfig.json:/repo/apps/api/tsconfig.json:ro
+
+  web:
+    build:
+      context: ..
+      dockerfile: apps/web/Dockerfile
+      target: dev
+    restart: unless-stopped
+    depends_on:
+      - api
+    ports:
+      - "5173:5173"
+    environment:
+      # Alvo do proxy /api do Vite (vite.config.ts). Dentro da rede do compose
+      # a API atende pelo nome do servico.
+      API_PROXY_TARGET: http://api:3100
+    volumes:
+      - ../apps/web/src:/repo/apps/web/src
+      - ../apps/web/index.html:/repo/apps/web/index.html
+      - ../apps/web/vite.config.ts:/repo/apps/web/vite.config.ts:ro
+      - ../apps/web/tsconfig.json:/repo/apps/web/tsconfig.json:ro
 
 volumes:
   postgres_data:

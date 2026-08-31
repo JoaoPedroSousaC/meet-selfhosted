@@ -80,7 +80,7 @@ describe('RoomPage', () => {
     );
 
     renderComponent();
-    (await screen.findByRole('button', { name: 'Entrar só para assistir' })).click();
+    (await screen.findByRole('button', { name: 'Entrar na sala' })).click();
     expect(await screen.findByText(/Sala não encontrada/)).toBeInTheDocument();
     vi.unstubAllGlobals();
   });
@@ -96,7 +96,7 @@ describe('RoomPage', () => {
     );
 
     renderComponent();
-    (await screen.findByRole('button', { name: 'Entrar só para assistir' })).click();
+    (await screen.findByRole('button', { name: 'Entrar na sala' })).click();
 
     const room = await screen.findByTestId('livekit-room');
     expect(room).toHaveAttribute('data-token', 'jwt-do-livekit');
@@ -127,7 +127,7 @@ describe('RoomPage', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Entrar' }));
 
     expect(
-      await screen.findByRole('button', { name: 'Entrar só para assistir' }),
+      await screen.findByRole('button', { name: 'Entrar na sala' }),
     ).toBeInTheDocument();
     vi.unstubAllGlobals();
   });

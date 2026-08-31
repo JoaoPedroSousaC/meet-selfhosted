@@ -15,42 +15,46 @@ auditar histórico de participação.
 
 ## Pré-requisitos
 
-Node >= 20, pnpm >= 9 e Docker rodando.
+Apenas **Docker** rodando. Node e pnpm no host só são necessários para os testes
+E2E (Playwright) — tudo o mais roda em container.
 
 ## Como iniciar
 
-**1. Instalar dependências e criar o `.env`**
-
 ```bash
-pnpm install
-cp apps/api/.env.example apps/api/.env
+docker compose -f infra/docker-compose.yml up -d --build
+docker compose -f infra/docker-compose.yml ps    # os 4 serviços devem estar Up
 ```
 
-**2. Subir a infraestrutura (PostgreSQL + LiveKit)**
-
-```bash
-docker compose -f infra/docker-compose.yml up -d
-docker compose -f infra/docker-compose.yml ps    # ambos devem estar Up
-```
-
-**3. Subir a aplicação — dois terminais**
-
-```bash
-pnpm --filter @meet/api dev     # terminal 1 — API em http://localhost:3100
-pnpm --filter @meet/web dev     # terminal 2 — web em http://localhost:5173
-```
+O primeiro build demora alguns minutos (instala o monorepo em duas imagens); os
+seguintes reaproveitam o cache enquanto os manifestos não mudarem.
 
 Abrir <http://localhost:5173>. A tela deve mostrar **Tudo no ar**, com Database
-e Livekit em verde. Se algo estiver vermelho, é essa dependência que não subiu.
+e Livekit em verde. Se algo estiver vermelho, é essa dependência que não subiu —
+`docker compose -f infra/docker-compose.yml logs api` mostra o porquê.
+
+Não há `.env` para copiar nem seed para rodar à mão: os segredos de dev estão no
+compose e a API aplica as migrações e cria a conta admin ao subir.
 
 ### O que roda onde, e por quê
 
-Em desenvolvimento o Docker sobe **apenas a infraestrutura**. A API e o web
-rodam localmente, para preservar o hot reload do Vite e o watch do NestJS —
-dentro de container cada alteração custaria um rebuild.
+Os quatro serviços sobem juntos, **com hot reload preservado**: `apps/api/src` e
+`apps/web/src` entram nos containers por bind mount, então o watch do NestJS e o
+HMR do Vite reagem à edição no host como se rodassem nele.
 
-O `docker compose` de produção, que empacota tudo junto com Caddy e TLS, é
-entregável da Fatia 6.
+O mount é de subdiretórios, nunca da raiz do repo — as `node_modules` ficam
+dentro da imagem e não são cobertas por nada. É o que evita o conflito entre os
+binários nativos do host (glibc) e os do container (musl: `@node-rs/argon2`,
+engines do Prisma, esbuild), sem precisar de volumes de máscara.
+
+Duas consequências que valem lembrar:
+
+- **Alterar `packages/shared` exige rebuild** — ele é compilado dentro da imagem
+  e o watch não o cobre: `docker compose -f infra/docker-compose.yml up -d --build api web`.
+- **Migrações novas rodam no container**:
+  `docker compose -f infra/docker-compose.yml exec api pnpm exec prisma migrate dev --name minha_migracao`.
+
+Para produção existe uma stack separada — nginx servindo o web como estático,
+sem Vite. Veja [Deploy em produção](#deploy-em-produção-docker--nginx).
 
 ## Portas
 
@@ -64,13 +68,26 @@ entregável da Fatia 6.
 
 ## Comandos
 
+Atalhos do compose (equivalem ao `docker compose -f infra/docker-compose.yml …`):
+
 ```bash
-pnpm test        # suíte completa dos três pacotes (não checa tipos)
-pnpm typecheck   # TypeScript strict — rode sempre; o Vitest não checa tipos
-pnpm build       # compila o monorepo
-pnpm typecheck   # TypeScript strict em tudo
-pnpm format      # Prettier
+pnpm docker:up      # sobe os 4 serviços, reconstruindo o que mudou
+pnpm docker:logs    # segue os logs da api e do web
+pnpm docker:down    # para tudo
 ```
+
+Testes e typecheck rodam **dentro dos containers**, onde as dependências estão:
+
+```bash
+D="docker compose -f infra/docker-compose.yml exec"
+$D api pnpm exec jest                       # 90 testes da API
+$D web pnpm exec vitest run                 # 134 testes do web e do shared
+$D api pnpm exec tsc -p tsconfig.json --noEmit   # TypeScript strict — o Vitest não checa tipos
+$D web pnpm exec tsc --noEmit
+```
+
+Com `pnpm install` no host, `pnpm test`, `pnpm typecheck`, `pnpm build` e
+`pnpm format` continuam funcionando como antes.
 
 ## Parar tudo
 
@@ -104,23 +121,28 @@ funcionando. Provado por E2E com dois navegadores.
 e logout, senhas com Argon2id, sessão em cookie `httpOnly` e guards de
 autenticação e papel. Tela de login no web.
 
-**Próxima — Fatia 6: endurecimento.** TURN, TLS com Caddy, compose de produção,
-teste de carga a 20 participantes e documentação de deploy.
+**Próxima — Fatia 6: endurecimento.** Compose de produção e documentação de
+deploy estão feitos (nginx + TLS via certbot); faltam TURN e o teste de carga a
+20 participantes.
 
 ### Conta padrão
 
-O seed cria uma conta `ADMIN` para desenvolvimento:
-
-```bash
-pnpm --filter @meet/api db:seed     # admin@mail.com / senha#123
-```
+A API roda o seed a cada subida e cria uma conta `ADMIN` de desenvolvimento:
+**admin@mail.com / senha#123**.
 
 É idempotente e **recusa rodar com `NODE_ENV=production`** — a senha é pública e
-conhecida, e tem 9 caracteres, abaixo do mínimo de 12 exigido no cadastro.
+conhecida, e tem 9 caracteres, abaixo do mínimo de 12 exigido no cadastro. Em
+produção a conta nasce de `ADMIN_EMAIL`/`ADMIN_PASSWORD`.
 
 ### Testar a chamada de vídeo
 
+Os E2E rodam **no host** (o Playwright precisa dos navegadores instalados), mas
+reaproveitam os containers já no ar — o `reuseExistingServer` do
+`apps/web/playwright.config.ts` encontra o web em 5173 e a API em 3100 e não sobe
+servidor nenhum:
+
 ```bash
+pnpm install                        # só uma vez, para o Playwright
 pnpm --filter @meet/web test:e2e    # 7 testes, incluindo convidado e painel
 ```
 
@@ -139,7 +161,7 @@ curl -X POST http://localhost:3100/auth/register \
 Para promover a conta a `ADMIN` (o painel da Fatia 5 vai exigir):
 
 ```bash
-docker exec meet-postgres-1 psql -U meet -d meet \
+docker compose -f infra/docker-compose.yml exec postgres psql -U meet -d meet \
   -c "UPDATE \"User\" SET role='ADMIN' WHERE email='voce@empresa.com';"
 ```
 
