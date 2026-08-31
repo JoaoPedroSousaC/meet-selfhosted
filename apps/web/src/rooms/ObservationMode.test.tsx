@@ -27,6 +27,7 @@ vi.mock('@livekit/components-react', () => ({
   ),
   RoomAudioRenderer: () => null,
   useTracks: () => [],
+  useParticipants: () => [],
   isTrackReference: () => true,
   useIsSpeaking: () => false,
   useLocalParticipant: () => ({ localParticipant: { identity: 'observer:u1', name: 'Fiscal' } }),

@@ -10,6 +10,7 @@ type Ref = {
     name: string;
     isLocal?: boolean;
     isMicrophoneEnabled?: boolean;
+    permissions?: { canPublish: boolean };
   };
   source: string;
   // Placeholder (participante sem nada publicado) não tem publication.
@@ -18,18 +19,35 @@ type Ref = {
 
 const tracks: Ref[] = [];
 
+// Quem esta na sala sem publicar nada (camera desligada). Os demais
+// participantes saem das proprias faixas, para os testes antigos seguirem
+// descrevendo so o que publicam.
+const extraPeople: Ref['participant'][] = [];
+
+function peopleInRoom(): Ref['participant'][] {
+  const seen = new Map<string, Ref['participant']>();
+  for (const t of tracks) seen.set(t.participant.identity, t.participant);
+  for (const p of extraPeople) seen.set(p.identity, p);
+  seen.delete('eu');
+  return [localMock as Ref['participant'], ...seen.values()];
+}
+
 vi.mock('./ConnectionIndicator', () => ({ ConnectionIndicator: () => null }));
 
 const setScreenShareEnabled = vi.fn();
 const localMock = {
   identity: 'eu',
   name: 'Eu',
+  // isLocal: é assim que o useParticipants entrega o participante local, e a
+  // grade separa por ele quem vira miniatura de quem vai para o mosaico.
+  isLocal: true,
   isMicrophoneEnabled: true,
   setScreenShareEnabled,
 };
 
 vi.mock('@livekit/components-react', () => ({
   useTracks: () => tracks,
+  useParticipants: () => peopleInRoom(),
   useIsSpeaking: () => false,
   useLocalParticipant: () => ({ localParticipant: localMock }),
   isTrackReference: (r: Ref) => r.publication !== undefined,
@@ -66,8 +84,13 @@ function placeholder(identity: string, name: string): Ref {
   return { participant: { identity, name, isLocal: false }, source: Track.Source.Camera };
 }
 
+function person(identity: string, name: string): Ref['participant'] {
+  return { identity, name, isLocal: false, isMicrophoneEnabled: true };
+}
+
 beforeEach(() => {
   tracks.length = 0;
+  extraPeople.length = 0;
   setScreenShareEnabled.mockReset();
 });
 
@@ -231,10 +254,72 @@ describe('VideoGrid', () => {
     expect(screen.queryByText('Você está apresentando')).not.toBeInTheDocument();
   });
 
-  it('descarta placeholders de quem não publicou nada', () => {
+  it('não renderiza vídeo para placeholder, mas mantém a pessoa na grade', () => {
     tracks.push(ownCamera(), camera('u1', 'Ana'), placeholder('u2', 'Bruno'));
     render(<VideoGrid layout="auto" pinned={null} onPin={vi.fn()} />);
-    // Ana na grade + a miniatura própria; Bruno fica de fora.
+
+    // Ana e Bruno na grade + a miniatura própria. Bruno sem vídeo, com avatar.
+    expect(screen.getAllByTestId('participant-tile')).toHaveLength(3);
+    expect(document.querySelector('video[data-identity="u2"]')).toBeNull();
+    expect(screen.getByText('B')).toBeInTheDocument();
+  });
+
+  // Quem entra com a câmera desligada não publica faixa nenhuma. A grade era
+  // montada só a partir das faixas, então a pessoa sumia da tela — e, sem
+  // outras câmeras, o mosaico ainda anunciava que você estava sozinho.
+  it('mostra quem está na sala sem câmera em vez de dizer que você está sozinho', () => {
+    tracks.push(ownCamera());
+    extraPeople.push(person('u2', 'Bruno'));
+    render(<VideoGrid layout="auto" pinned={null} onPin={vi.fn()} />);
+
+    expect(screen.queryByText(/Você é a única pessoa aqui/)).not.toBeInTheDocument();
+    expect(screen.getByText('Bruno')).toBeInTheDocument();
+    // Bruno na grade + a própria câmera como miniatura.
+    expect(screen.getAllByTestId('participant-tile')).toHaveLength(2);
+  });
+
+  it('usa as iniciais de quem está sem câmera', () => {
+    tracks.push(ownCamera());
+    extraPeople.push(person('u2', 'Bruno Silva'));
+    render(<VideoGrid layout="auto" pinned={null} onPin={vi.fn()} />);
+
+    expect(screen.getByText('BS')).toBeInTheDocument();
+  });
+
+  it('troca o vídeo pelo avatar quando a pessoa desliga a câmera', () => {
+    const ana = camera('u1', 'Ana');
+    ana.publication = { isMuted: true };
+    tracks.push(ownCamera(), ana);
+    render(<VideoGrid layout="auto" pinned={null} onPin={vi.fn()} />);
+
+    expect(document.querySelector('video[data-identity="u1"]')).toBeNull();
+    expect(screen.getByText('A')).toBeInTheDocument();
+  });
+
+  it('não dá tile ao observador invisível, que não publica nada', () => {
+    tracks.push(camera('u1', 'Ana'));
+    extraPeople.push({ ...person('fiscal', 'Fiscal'), permissions: { canPublish: false } });
+    render(<VideoGrid layout="auto" pinned={null} onPin={vi.fn()} />);
+
+    expect(screen.queryByText('Fiscal')).not.toBeInTheDocument();
+    // Ana na grade + a sua miniatura; o observador não ocupa lugar.
+    expect(screen.getAllByTestId('participant-tile')).toHaveLength(2);
+  });
+
+  it('dá para fixar quem está sem câmera', () => {
+    tracks.push(ownCamera());
+    extraPeople.push(person('u2', 'Bruno'));
+    render(<VideoGrid layout="auto" pinned="u2|camera" onPin={vi.fn()} />);
+
+    expect(screen.getByTestId('stage')).toBeInTheDocument();
+    expect(screen.getByText('Bruno está fixado na sua tela')).toBeInTheDocument();
+  });
+
+  it('some com a própria miniatura vazia? não: sem câmera você vira avatar', () => {
+    tracks.push(camera('u1', 'Ana'));
+    render(<VideoGrid layout="auto" pinned={null} onPin={vi.fn()} />);
+
+    // Ana na grade + você, sem câmera, ainda visível como miniatura.
     expect(screen.getAllByTestId('participant-tile')).toHaveLength(2);
   });
 });

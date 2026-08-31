@@ -4,18 +4,36 @@ import {
   isTrackReference,
   useIsSpeaking,
   useLocalParticipant,
+  useParticipants,
   useTracks,
   VideoTrack,
 } from '@livekit/components-react';
 import { ConnectionIndicator } from './ConnectionIndicator';
 import { SpeakingIndicator } from './SpeakingIndicator';
 import { PinIcon } from './PeoplePanel';
-import { pinKey } from './pinning';
+import { cameraPinKey, pinKey } from './pinning';
 import type { Layout } from './layout';
 
 // Referência com track de verdade. useTracks devolve também placeholders —
 // participantes sem nada publicado — e o VideoTrack não sabe renderizá-los.
 type TrackRef = Extract<ReturnType<typeof useTracks>[number], { publication: unknown }>;
+type Person = TrackRef['participant'];
+
+/**
+ * Um lugar na tela. A grade é feita de pessoas, não de faixas: quem entra com
+ * a câmera desligada não publica nada, e montar a grade a partir das faixas
+ * fazia essa pessoa sumir — dava para ouvi-la e vê-la na lista, mas a tela
+ * ficava igual à de quem está sozinho.
+ *
+ * `ref` ausente é exatamente esse caso: a pessoa está na sala, sem vídeo para
+ * mostrar, e o lugar dela vira avatar.
+ */
+type Slot = {
+  key: string;
+  participant: Person;
+  source: Track.Source;
+  ref: TrackRef | null;
+};
 
 type Props = {
   layout: Layout;
@@ -23,23 +41,19 @@ type Props = {
   onPin: (identity: string | null) => void;
 };
 
-function nameOf(ref: TrackRef): string {
-  return ref.participant.name || ref.participant.identity;
+function nameOf(slot: Slot): string {
+  return slot.participant.name || slot.participant.identity;
 }
 
 /** Rótulo do item: a tela de alguém não é a pessoa, e fixar uma não é a outra. */
-function labelOf(ref: TrackRef): string {
-  if (ref.source !== Track.Source.ScreenShare) return nameOf(ref);
-  return ref.participant.isLocal ? 'Sua tela' : `tela de ${nameOf(ref)}`;
-}
-
-function refPinKey(ref: TrackRef): string {
-  return pinKey(ref.participant.identity, String(ref.source));
+function labelOf(slot: Slot): string {
+  if (slot.source !== Track.Source.ScreenShare) return nameOf(slot);
+  return slot.participant.isLocal ? 'Sua tela' : `tela de ${nameOf(slot)}`;
 }
 
 /** A própria tela nunca volta como vídeo: em qualquer tamanho é espelho. */
-function isOwnScreen(ref: TrackRef): boolean {
-  return ref.source === Track.Source.ScreenShare && ref.participant.isLocal;
+function isOwnScreen(slot: Slot): boolean {
+  return slot.source === Track.Source.ScreenShare && slot.participant.isLocal;
 }
 
 function initials(name: string): string {
@@ -58,19 +72,29 @@ function columns(n: number): string {
   return `repeat(${Math.max(1, Math.ceil(Math.sqrt(n)))}, minmax(0, 1fr))`;
 }
 
+function Avatar({ name, className = '' }: { name: string; className?: string }): JSX.Element {
+  return (
+    <div className={`flex h-full w-full items-center justify-center bg-[#3c4043] ${className}`}>
+      <span className="flex h-16 w-16 items-center justify-center rounded-full bg-[#5f6368] text-xl text-[#e8eaed]">
+        {initials(name)}
+      </span>
+    </div>
+  );
+}
+
 function Tile({
-  trackRef,
+  slot,
   pinned,
   onPin,
 }: {
-  trackRef: TrackRef;
+  slot: Slot;
   pinned: boolean;
   onPin: (identity: string | null) => void;
 }): JSX.Element {
-  const name = labelOf(trackRef);
-  const isScreen = trackRef.source === Track.Source.ScreenShare;
-  const muted = !isScreen && trackRef.participant.isMicrophoneEnabled === false;
-  const speaking = !isScreen && useIsSpeaking(trackRef.participant);
+  const name = labelOf(slot);
+  const isScreen = slot.source === Track.Source.ScreenShare;
+  const muted = !isScreen && slot.participant.isMicrophoneEnabled === false;
+  const speaking = !isScreen && useIsSpeaking(slot.participant);
 
   return (
     <div
@@ -82,7 +106,7 @@ function Tile({
       }`}
       data-testid="participant-tile"
     >
-      {isOwnScreen(trackRef) ? (
+      {isOwnScreen(slot) ? (
         <div className="flex h-full w-full items-center justify-center bg-[#5f6368] text-[#9aa0a6]">
           <svg viewBox="0 0 24 24" className="h-6 w-6" aria-hidden="true">
             <path
@@ -91,17 +115,19 @@ function Tile({
             />
           </svg>
         </div>
-      ) : (
+      ) : slot.ref ? (
         <VideoTrack
-          trackRef={trackRef}
+          trackRef={slot.ref}
           className={`h-full w-full ${isScreen ? 'object-contain' : 'object-cover'}`}
         />
+      ) : (
+        <Avatar name={nameOf(slot)} />
       )}
 
       <button
         type="button"
         aria-label={pinned ? `Desafixar ${name}` : `Fixar ${name}`}
-        onClick={() => onPin(pinned ? null : refPinKey(trackRef))}
+        onClick={() => onPin(pinned ? null : slot.key)}
         className={`absolute top-2 right-2 flex h-8 w-8 items-center justify-center rounded-full transition focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-white focus-visible:outline-none ${
           pinned
             ? 'bg-[#8ab4f8] text-[#202124] opacity-100'
@@ -112,13 +138,9 @@ function Tile({
       </button>
 
       <span className="absolute bottom-2 left-3 flex items-center gap-1.5 text-sm text-white drop-shadow">
-        {muted ? (
-          <MutedIcon />
-        ) : (
-          <SpeakingIndicator participant={trackRef.participant} name={name} />
-        )}
+        {muted ? <MutedIcon /> : <SpeakingIndicator participant={slot.participant} name={name} />}
         {name}
-        <ConnectionIndicator participant={trackRef.participant} name={name} />
+        <ConnectionIndicator participant={slot.participant} name={name} />
       </span>
     </div>
   );
@@ -139,19 +161,47 @@ export function VideoGrid({ layout, pinned, onPin }: Props): JSX.Element {
   const tracks = useTracks([Track.Source.Camera, Track.Source.ScreenShare], {
     onlySubscribed: false,
   });
+  const participants = useParticipants();
   const { localParticipant } = useLocalParticipant();
 
   // Descartar placeholders: só referências com track publicada são renderizáveis.
   const published = tracks.filter(isTrackReference);
   const cameras = published.filter((t) => t.source === Track.Source.Camera);
-  const screen = published.find((t) => t.source === Track.Source.ScreenShare);
+
+  // Uma vaga por pessoa, com a câmera dela se houver. Publicação mutada conta
+  // como sem vídeo: é a câmera desligada depois de entrar, e um retângulo
+  // preto diz menos que o avatar.
+  const people: Slot[] = participants
+    // Quem não pode publicar não tem o que mostrar, nem agora nem depois: é o
+    // observador invisível do painel. Sem isto ele veria a si mesmo num tile,
+    // justo o contrário do que o modo promete.
+    .filter((participant) => participant.permissions?.canPublish !== false)
+    .map((participant) => {
+      const ref = cameras.find((t) => t.participant.identity === participant.identity);
+      return {
+        key: cameraPinKey(participant.identity),
+        participant,
+        source: Track.Source.Camera,
+        ref: ref && !ref.publication.isMuted ? ref : null,
+      };
+    });
+
+  const screens: Slot[] = published
+    .filter((t) => t.source === Track.Source.ScreenShare)
+    .map((ref) => ({
+      key: pinKey(ref.participant.identity, String(ref.source)),
+      participant: ref.participant,
+      source: Track.Source.ScreenShare,
+      ref,
+    }));
 
   // A própria câmera vira miniatura sobreposta, como no Meet — e não mais um
   // tile igual aos outros competindo por espaço na grade.
-  const own = cameras.find((t) => t.participant.isLocal);
-  const others = cameras.filter((t) => !t.participant.isLocal);
+  const own = people.find((s) => s.participant.isLocal);
+  const others = people.filter((s) => !s.participant.isLocal);
+  const screen = screens[0];
 
-  const pinnedItem = pinned ? published.find((t) => refPinKey(t) === pinned) : undefined;
+  const pinnedItem = pinned ? [...people, ...screens].find((s) => s.key === pinned) : undefined;
 
   // Fixar manda: ganha da apresentação e do layout escolhido, porque foi um
   // pedido explícito de quem está assistindo.
@@ -167,8 +217,8 @@ export function VideoGrid({ layout, pinned, onPin }: Props): JSX.Element {
     return (
       <div className="relative flex min-h-0 flex-1 flex-col p-3">
         <div className="relative min-h-0 flex-1">
-          {own ? (
-            <Tile trackRef={own} pinned={false} onPin={onPin} />
+          {own?.ref ? (
+            <Tile slot={own} pinned={false} onPin={onPin} />
           ) : (
             <div className="flex h-full w-full flex-col items-center justify-center gap-3 rounded-lg bg-[#3c4043]">
               <div className="flex h-20 w-20 items-center justify-center rounded-full bg-[#5f6368] text-2xl text-[#e8eaed]">
@@ -195,8 +245,8 @@ export function VideoGrid({ layout, pinned, onPin }: Props): JSX.Element {
   const inStrip =
     layout === 'spotlight'
       ? []
-      : published.filter(
-          (t) => t !== spotlighted && !(t.source === Track.Source.Camera && t.participant.isLocal),
+      : [...people, ...screens].filter(
+          (s) => s !== spotlighted && !(s.source === Track.Source.Camera && s.participant.isLocal),
         );
 
   return (
@@ -227,8 +277,7 @@ export function VideoGrid({ layout, pinned, onPin }: Props): JSX.Element {
               )}
             </div>
             <div className="min-h-0 flex-1 overflow-hidden rounded-lg bg-black">
-              {spotlighted.source === Track.Source.ScreenShare &&
-              spotlighted.participant.isLocal ? (
+              {isOwnScreen(spotlighted) ? (
                 // A própria tela não volta para você: renderizá-la produz o
                 // espelho infinito — a tela mostrando a tela mostrando a tela.
                 <div className="flex h-full w-full flex-col items-center justify-center gap-4 bg-[#3c4043]">
@@ -244,17 +293,21 @@ export function VideoGrid({ layout, pinned, onPin }: Props): JSX.Element {
                     Parar de apresentar
                   </button>
                 </div>
+              ) : spotlighted.ref ? (
+                <VideoTrack trackRef={spotlighted.ref} className="h-full w-full object-contain" />
               ) : (
-                <VideoTrack trackRef={spotlighted} className="h-full w-full object-contain" />
+                // Fixar quem está sem câmera é legítimo: dá para acompanhar
+                // quem fala mesmo sem vídeo.
+                <Avatar name={nameOf(spotlighted)} />
               )}
             </div>
           </section>
 
           {inStrip.length > 0 && (
             <aside className="flex shrink-0 gap-3 overflow-x-auto lg:w-52 lg:flex-col lg:overflow-x-visible lg:overflow-y-auto">
-              {inStrip.map((ref) => (
-                <div key={refPinKey(ref)} className="aspect-video w-36 shrink-0 lg:w-full">
-                  <Tile trackRef={ref} pinned={refPinKey(ref) === pinned} onPin={onPin} />
+              {inStrip.map((slot) => (
+                <div key={slot.key} className="aspect-video w-36 shrink-0 lg:w-full">
+                  <Tile slot={slot} pinned={slot.key === pinned} onPin={onPin} />
                 </div>
               ))}
             </aside>
@@ -265,20 +318,15 @@ export function VideoGrid({ layout, pinned, onPin }: Props): JSX.Element {
           className="grid min-h-0 flex-1 auto-rows-fr gap-3"
           style={{ gridTemplateColumns: columns(inStrip.length) }}
         >
-          {inStrip.map((ref) => (
-            <Tile
-              key={refPinKey(ref)}
-              trackRef={ref}
-              pinned={refPinKey(ref) === pinned}
-              onPin={onPin}
-            />
+          {inStrip.map((slot) => (
+            <Tile key={slot.key} slot={slot} pinned={slot.key === pinned} onPin={onPin} />
           ))}
         </div>
       )}
 
       {own && own !== spotlighted && (
         <div className="absolute right-5 bottom-5 aspect-video w-40 overflow-hidden rounded-lg shadow-xl sm:w-52">
-          <Tile trackRef={own} pinned={refPinKey(own) === pinned} onPin={onPin} />
+          <Tile slot={own} pinned={own.key === pinned} onPin={onPin} />
         </div>
       )}
     </div>
