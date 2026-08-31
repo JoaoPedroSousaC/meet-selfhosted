@@ -165,6 +165,70 @@ test('toca um som quando alguém entra e quando alguém sai', async ({ browser, 
   await contextoA.close();
 });
 
+test('publica o vídeo em várias qualidades e com bitrate alto', async ({ browser, request }) => {
+  await request.post('/api/auth/register', { data: CONVIDADO, failOnStatusCode: false });
+
+  const contextoA = await browser.newContext({ permissions: ['camera', 'microphone'] });
+  // Guarda toda RTCPeerConnection criada para poder ler os encodings reais
+  // negociados — é o estado do WebRTC, não uma cópia da nossa configuração.
+  await contextoA.addInitScript(() => {
+    (window as unknown as { __pcs: RTCPeerConnection[] }).__pcs = [];
+    const Original = RTCPeerConnection;
+    class Rastreada extends Original {
+      constructor(...args: ConstructorParameters<typeof RTCPeerConnection>) {
+        super(...args);
+        (window as unknown as { __pcs: RTCPeerConnection[] }).__pcs.push(this);
+      }
+    }
+    (window as unknown as { RTCPeerConnection: unknown }).RTCPeerConnection = Rastreada;
+  });
+
+  const paginaA = await contextoA.newPage();
+  await entrarNaConta(paginaA, ANFITRIAO);
+  await paginaA.getByLabel('Nome da sala').fill('Bitrate');
+  await paginaA.getByRole('button', { name: 'Criar sala' }).click();
+  await paginaA.waitForURL(/\/sala\//);
+  const slug = paginaA.url().split('/sala/')[1] ?? '';
+  await paginaA.getByRole('button', { name: 'Entrar na sala' }).click();
+
+  const contextoB = await browser.newContext({ permissions: ['camera', 'microphone'] });
+  const paginaB = await contextoB.newPage();
+  await entrarNaConta(paginaB, CONVIDADO);
+  await paginaB.goto(`/sala/${slug}`);
+  await paginaB.getByRole('button', { name: 'Entrar na sala' }).click();
+  await expect(paginaB.getByTestId('tile-participante')).toHaveCount(2, { timeout: 45_000 });
+
+  const camadas = async (): Promise<number[]> =>
+    paginaA.evaluate(() => {
+      const pcs = (window as unknown as { __pcs: RTCPeerConnection[] }).__pcs;
+      for (const pc of pcs) {
+        const video = pc.getSenders().find((s) => s.track?.kind === 'video');
+        const encodings = video?.getParameters().encodings ?? [];
+        if (encodings.length > 0) return encodings.map((e) => e.maxBitrate ?? 0);
+      }
+      return [];
+    });
+
+  // Três camadas de simulcast: é o que permite ao SFU servir quem está com
+  // internet ruim sem derrubar a qualidade de quem está bem.
+  await expect.poll(camadas, { timeout: 30_000 }).not.toHaveLength(0);
+  const encontradas = await camadas();
+
+  // Pelo menos duas camadas: é o que permite ao SFU servir quem está com a
+  // internet ruim sem derrubar a qualidade de quem está bem. Não fixamos o
+  // número exato porque o SDK descarta camadas coladas na resolução da
+  // câmera — aqui, com a câmera sintética do Chromium, saem duas.
+  expect(encontradas.length).toBeGreaterThanOrEqual(2);
+
+  // Teto alto na camada de cima e piso baixo na de baixo: é a faixa dentro da
+  // qual o controle de congestionamento tem espaço para trabalhar.
+  expect(Math.max(...encontradas)).toBeGreaterThanOrEqual(1_500_000);
+  expect(Math.min(...encontradas.filter((b) => b > 0))).toBeLessThan(500_000);
+
+  await contextoA.close();
+  await contextoB.close();
+});
+
 test('a mensagem de um chega ao outro', async ({ browser, request }) => {
   const { paginaA, paginaB, contextos } = await abrirSalaComDuasPessoas(browser, request);
 

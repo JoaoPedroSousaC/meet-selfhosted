@@ -4,6 +4,7 @@ import { LiveKitRoom, RoomAudioRenderer } from '@livekit/components-react';
 import { pedirToken, pedirTokenDeConvidado, type ConexaoSala } from './api';
 import { useAuth } from '../auth/AuthContext';
 import { EntradaDeConvidado } from './EntradaDeConvidado';
+import { montarOpcoesDaSala } from './opcoesDeMidia';
 import { PreSala, type DispositivosEscolhidos } from './PreSala';
 import { SalaInterna } from './SalaInterna';
 
@@ -23,14 +24,11 @@ export function SalaPage(): JSX.Element {
   // props de mídia são booleanos (primitivos, estáveis) e o dispositivo
   // escolhido vai em `options`, memoizado.
   const opcoesDaSala = useMemo(
-    () => ({
-      videoCaptureDefaults: dispositivos?.videoDeviceId
-        ? { deviceId: dispositivos.videoDeviceId }
-        : undefined,
-      audioCaptureDefaults: dispositivos?.audioDeviceId
-        ? { deviceId: dispositivos.audioDeviceId }
-        : undefined,
-    }),
+    () =>
+      montarOpcoesDaSala({
+        videoDeviceId: dispositivos?.videoDeviceId ?? null,
+        audioDeviceId: dispositivos?.audioDeviceId ?? null,
+      }),
     [dispositivos?.videoDeviceId, dispositivos?.audioDeviceId],
   );
 
