@@ -58,6 +58,16 @@ export class LivekitService {
     await this.client.createRoom({ name: nome, maxParticipants, emptyTimeout: 300 });
   }
 
+  /** Encerra a sala no SFU, desconectando todos. Inofensivo se ela não existir. */
+  async deleteRoom(nome: string): Promise<void> {
+    try {
+      await this.client.deleteRoom(nome);
+    } catch (error) {
+      // Sala inexistente no SFU (nunca teve reunião) não é erro de remoção.
+      this.logger.debug(`deleteRoom ignorado para ${nome}: ${(error as Error).message}`);
+    }
+  }
+
   /** Assina o token que o navegador apresenta ao SFU. */
   async issueAccessToken(opcoes: {
     identity: string;

@@ -61,3 +61,9 @@ export async function pedirTokenDeObservacao(slug: string): Promise<ConexaoSala>
   if (!res.ok) return erro(res);
   return (await res.json()) as ConexaoSala;
 }
+
+/** Remove uma sala. Só o criador ou um admin consegue; derruba a reunião. */
+export async function removerSala(slug: string): Promise<void> {
+  const res = await fetch(`/api/rooms/${slug}`, { method: 'DELETE', credentials: 'include' });
+  if (!res.ok && res.status !== 204) return erro(res);
+}
