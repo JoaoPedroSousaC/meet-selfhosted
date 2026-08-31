@@ -77,24 +77,7 @@ export class ProjecaoService {
       update: {},
     });
 
-    // Conta quem estava presente NO INSTANTE do evento, não no momento em que
-    // este webhook está sendo processado. Webhooks chegam com atraso e fora de
-    // ordem: contar "quem está aberto agora" registraria pico 1 numa reunião de
-    // duas pessoas se a entrada da segunda fosse processada depois da saída da
-    // primeira.
-    const presentes = await this.prisma.participation.count({
-      where: {
-        meetingSessionId,
-        joinedAt: { lte: quando },
-        OR: [{ leftAt: null }, { leftAt: { gt: quando } }],
-      },
-    });
-    // O pico só cresce: GREATEST evita que uma saída posterior o reduza.
-    await this.prisma.$executeRaw`
-      UPDATE "MeetingSession"
-      SET "peakParticipants" = GREATEST("peakParticipants", ${presentes})
-      WHERE id = ${meetingSessionId}
-    `;
+    await this.recalcularPico(meetingSessionId);
   }
 
   private async registrarSaida(
@@ -130,6 +113,38 @@ export class ProjecaoService {
         closedBy: 'OBSERVED',
       },
     });
+
+    // Saber a hora da saída pode reduzir uma sobreposição que antes parecia
+    // existir, então o pico é recalculado também aqui.
+    await this.recalcularPico(sessao.id);
+  }
+
+  /**
+   * Recalcula o pico a partir de zero, como função das participações.
+   *
+   * Contar incrementalmente não funciona: webhooks chegam fora de ordem, e se
+   * as duas entradas de uma reunião de duas pessoas forem processadas em ordem
+   * trocada, cada uma enxerga apenas a si mesma e o pico fica 1. Aqui o número
+   * é derivado do dado completo — em cada instante de entrada, quantas pessoas
+   * estavam presentes — e o maior valor vence. Independe de ordem de chegada.
+   */
+  private async recalcularPico(meetingSessionId: string): Promise<void> {
+    await this.prisma.$executeRaw`
+      UPDATE "MeetingSession" ms
+      SET "peakParticipants" = COALESCE((
+        SELECT MAX(c) FROM (
+          SELECT count(*) AS c
+          FROM "Participation" p1
+          JOIN "Participation" p2
+            ON p2."meetingSessionId" = p1."meetingSessionId"
+           AND p2."joinedAt" <= p1."joinedAt"
+           AND (p2."leftAt" IS NULL OR p2."leftAt" > p1."joinedAt")
+          WHERE p1."meetingSessionId" = ms.id
+          GROUP BY p1.id
+        ) t
+      ), 0)
+      WHERE ms.id = ${meetingSessionId}
+    `;
   }
 
   /**
@@ -163,6 +178,8 @@ export class ProjecaoService {
       where: { id: sessao.id },
       data: { endedAt: quando },
     });
+
+    await this.recalcularPico(sessao.id);
   }
 }
 
