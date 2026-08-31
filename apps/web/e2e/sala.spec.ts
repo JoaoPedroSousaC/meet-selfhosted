@@ -18,7 +18,7 @@ async function entrarNaConta(
   await page.getByLabel('Email').fill(conta.email);
   await page.getByLabel('Senha').fill(conta.password);
   await page.getByRole('button', { name: 'Entrar' }).click();
-  await expect(page.getByLabel('Nome da sala')).toBeVisible();
+  await expect(page.getByLabel('Nome da reunião')).toBeVisible();
 }
 
 type SalaAberta = {
@@ -41,8 +41,8 @@ async function abrirSalaComDuasPessoas(
   const paginaB = await contextoB.newPage();
 
   await entrarNaConta(paginaA, ANFITRIAO);
-  await paginaA.getByLabel('Nome da sala').fill('E2E');
-  await paginaA.getByRole('button', { name: 'Criar sala' }).click();
+  await paginaA.getByLabel('Nome da reunião').fill('E2E');
+  await paginaA.getByRole('button', { name: 'Criar reunião' }).click();
   await paginaA.waitForURL(/\/sala\/[a-z]{3}-[a-z]{4}-[a-z]{3}/);
 
   const slug = paginaA.url().split('/sala/')[1] ?? '';
@@ -79,13 +79,45 @@ test('duas pessoas na mesma sala se veem', async ({ browser, request }) => {
   for (const c of contextos) await c.close();
 });
 
+test('cria uma sala, ela aparece na lista, e dá para remover', async ({ browser }) => {
+  const contexto = await browser.newContext();
+  const pagina = await contexto.newPage();
+  await entrarNaConta(pagina, ANFITRIAO);
+
+  // Cria pela home e volta.
+  await pagina.getByLabel('Nome da reunião').fill('Sala Para Remover');
+  await pagina.getByRole('button', { name: 'Criar reunião' }).click();
+  await pagina.waitForURL(/\/sala\//);
+  const slug = pagina.url().split('/sala/')[1] ?? '';
+  await pagina.goto('/');
+
+  // Aparece na lista "Suas salas".
+  const card = pagina.getByRole('listitem').filter({ hasText: 'Sala Para Remover' });
+  await expect(card).toBeVisible();
+
+  // Remover exige confirmação.
+  await card.getByRole('button', { name: /^Remover/ }).click();
+  await pagina.getByRole('button', { name: 'Confirmar remoção' }).click();
+
+  // Some da lista.
+  await expect(
+    pagina.getByRole('listitem').filter({ hasText: 'Sala Para Remover' }),
+  ).toHaveCount(0, { timeout: 10_000 });
+
+  // E o link para de funcionar: pedir token dá 404.
+  const r = await pagina.request.post(`/api/rooms/${slug}/token`);
+  expect(r.status()).toBe(404);
+
+  await contexto.close();
+});
+
 test('sozinho na sala você vê a própria câmera', async ({ browser }) => {
   const contexto = await browser.newContext({ permissions: ['camera', 'microphone'] });
   const pagina = await contexto.newPage();
 
   await entrarNaConta(pagina, ANFITRIAO);
-  await pagina.getByLabel('Nome da sala').fill('Sozinho');
-  await pagina.getByRole('button', { name: 'Criar sala' }).click();
+  await pagina.getByLabel('Nome da reunião').fill('Sozinho');
+  await pagina.getByRole('button', { name: 'Criar reunião' }).click();
   await pagina.waitForURL(/\/sala\//);
   await pagina.getByRole('button', { name: 'Entrar na sala' }).click();
 
@@ -136,8 +168,8 @@ test('toca um som quando alguém entra e quando alguém sai', async ({ browser, 
 
   const paginaA = await contextoA.newPage();
   await entrarNaConta(paginaA, ANFITRIAO);
-  await paginaA.getByLabel('Nome da sala').fill('Sons');
-  await paginaA.getByRole('button', { name: 'Criar sala' }).click();
+  await paginaA.getByLabel('Nome da reunião').fill('Sons');
+  await paginaA.getByRole('button', { name: 'Criar reunião' }).click();
   await paginaA.waitForURL(/\/sala\//);
   const slug = paginaA.url().split('/sala/')[1] ?? '';
   await paginaA.getByRole('button', { name: 'Entrar na sala' }).click();
@@ -185,8 +217,8 @@ test('publica o vídeo em várias qualidades e com bitrate alto', async ({ brows
 
   const paginaA = await contextoA.newPage();
   await entrarNaConta(paginaA, ANFITRIAO);
-  await paginaA.getByLabel('Nome da sala').fill('Bitrate');
-  await paginaA.getByRole('button', { name: 'Criar sala' }).click();
+  await paginaA.getByLabel('Nome da reunião').fill('Bitrate');
+  await paginaA.getByRole('button', { name: 'Criar reunião' }).click();
   await paginaA.waitForURL(/\/sala\//);
   const slug = paginaA.url().split('/sala/')[1] ?? '';
   await paginaA.getByRole('button', { name: 'Entrar na sala' }).click();
@@ -247,8 +279,8 @@ test('apresenta a tela em Full HD', async ({ browser, request }) => {
 
   const paginaA = await contextoA.newPage();
   await entrarNaConta(paginaA, ANFITRIAO);
-  await paginaA.getByLabel('Nome da sala').fill('FullHD');
-  await paginaA.getByRole('button', { name: 'Criar sala' }).click();
+  await paginaA.getByLabel('Nome da reunião').fill('FullHD');
+  await paginaA.getByRole('button', { name: 'Criar reunião' }).click();
   await paginaA.waitForURL(/\/sala\//);
   const slug = paginaA.url().split('/sala/')[1] ?? '';
   await paginaA.getByRole('button', { name: 'Entrar na sala' }).click();
@@ -425,8 +457,8 @@ test('convidado sem conta entra só com o nome', async ({ browser, request }) =>
   const contextoA = await browser.newContext({ permissions: ['camera', 'microphone'] });
   const paginaA = await contextoA.newPage();
   await entrarNaConta(paginaA, ANFITRIAO);
-  await paginaA.getByLabel('Nome da sala').fill('Convidado');
-  await paginaA.getByRole('button', { name: 'Criar sala' }).click();
+  await paginaA.getByLabel('Nome da reunião').fill('Convidado');
+  await paginaA.getByRole('button', { name: 'Criar reunião' }).click();
   await paginaA.waitForURL(/\/sala\/[a-z]{3}-[a-z]{4}-[a-z]{3}/);
   const slug = paginaA.url().split('/sala/')[1] ?? '';
   await paginaA.getByRole('button', { name: 'Entrar na sala' }).click();
@@ -470,8 +502,8 @@ test('o admin observa em silêncio: vê os outros e não aparece para eles', asy
   const contextoP1 = await browser.newContext({ permissions: ['camera', 'microphone'] });
   const p1 = await contextoP1.newPage();
   await entrarNaConta(p1, ANFITRIAO);
-  await p1.getByLabel('Nome da sala').fill('Observada');
-  await p1.getByRole('button', { name: 'Criar sala' }).click();
+  await p1.getByLabel('Nome da reunião').fill('Observada');
+  await p1.getByRole('button', { name: 'Criar reunião' }).click();
   await p1.waitForURL(/\/sala\//);
   const slug = p1.url().split('/sala/')[1] ?? '';
   await p1.getByRole('button', { name: 'Entrar na sala' }).click();

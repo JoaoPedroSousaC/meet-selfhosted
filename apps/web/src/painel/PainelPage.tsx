@@ -1,5 +1,5 @@
 import { useEffect, useState, type JSX } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import {
   buscarHistorico,
   buscarSalasAtivas,
@@ -38,7 +38,7 @@ function Indicador({
   return (
     <span
       aria-label={`${nome}: ${rotulo}`}
-      className={ativo ? 'text-emerald-600' : 'text-slate-300'}
+      className={ativo ? 'text-[#81c995]' : 'text-[#5f6368]'}
     >
       {simbolo}
     </span>
@@ -47,12 +47,12 @@ function Indicador({
 
 function NomeComOrigem({ pessoa }: { pessoa: { nome: string; convidado: boolean } }): JSX.Element {
   return (
-    <span className="flex items-center gap-1">
-      <span className="text-slate-800">{pessoa.nome}</span>
+    <span className="flex items-center gap-1.5">
+      <span className="text-[#e8eaed]">{pessoa.nome}</span>
       {pessoa.convidado && (
         <span
           title="convidado — nome não verificado"
-          className="rounded bg-amber-100 px-1 text-[10px] font-medium text-amber-800"
+          className="rounded bg-[#5f4b1f] px-1.5 text-[10px] font-medium text-[#fdd663]"
         >
           convidado
         </span>
@@ -63,9 +63,9 @@ function NomeComOrigem({ pessoa }: { pessoa: { nome: string; convidado: boolean 
 
 function LinhaAoVivo({ pessoa }: { pessoa: PessoaAoVivo }): JSX.Element {
   return (
-    <li className="flex items-center justify-between py-1">
+    <li className="flex items-center justify-between py-1.5">
       <NomeComOrigem pessoa={pessoa} />
-      <span className="flex gap-2 text-sm">
+      <span className="flex gap-2.5 text-sm">
         <Indicador
           nome={pessoa.nome}
           rotulo={pessoa.camera ? 'câmera ligada' : 'câmera desligada'}
@@ -91,9 +91,9 @@ function LinhaAoVivo({ pessoa }: { pessoa: PessoaAoVivo }): JSX.Element {
 
 function LinhaDoHistorico({ p }: { p: ParticipacaoNoHistorico }): JSX.Element {
   return (
-    <li className="flex items-center justify-between py-1 text-sm">
+    <li className="flex items-center justify-between py-1.5 text-sm">
       <NomeComOrigem pessoa={p} />
-      <span className="flex items-center gap-2 text-slate-500">
+      <span className="flex items-center gap-2 text-[#9aa0a6]">
         <span>
           {hora(p.entrou)}–{p.saiu ? hora(p.saiu) : '…'}
         </span>
@@ -101,7 +101,7 @@ function LinhaDoHistorico({ p }: { p: ParticipacaoNoHistorico }): JSX.Element {
         {p.fechamento === 'RECONCILED' && (
           <span
             title="saída inferida — o evento de saída nunca chegou"
-            className="rounded bg-slate-200 px-1 text-[10px] text-slate-600"
+            className="rounded bg-[#3c4043] px-1.5 text-[10px] text-[#9aa0a6]"
           >
             inferido
           </span>
@@ -119,14 +119,17 @@ function CardDaSala({
   onObservar: (slug: string) => void;
 }): JSX.Element {
   return (
-    <article className="rounded border border-slate-200 p-4">
-      <header className="mb-2 flex items-baseline justify-between gap-3">
-        <h3 className="font-medium text-slate-900">{sala.nome}</h3>
+    <article className="rounded-xl border border-[#3c4043] bg-[#2a2b2e] p-5">
+      <header className="mb-3 flex flex-wrap items-baseline justify-between gap-3">
+        <h3 className="flex items-center gap-2 font-mono text-[#e8eaed]">
+          <span className="inline-block h-2 w-2 rounded-full bg-[#81c995]" aria-hidden="true" />
+          {sala.nome}
+        </h3>
         <div className="flex items-center gap-3">
-          <span className="flex gap-2 text-sm text-slate-500">
+          <span className="flex gap-2 text-sm text-[#9aa0a6]">
             <span>{`${sala.participantes} ${sala.participantes === 1 ? 'pessoa' : 'pessoas'}`}</span>
             {sala.observadores > 0 && (
-              <span className="text-amber-700" title="admins observando em silêncio">
+              <span className="text-[#fdd663]" title="admins observando em silêncio">
                 {`👁 ${sala.observadores}`}
               </span>
             )}
@@ -135,13 +138,13 @@ function CardDaSala({
           <button
             type="button"
             onClick={() => onObservar(sala.nome)}
-            className="shrink-0 rounded-full bg-slate-900 px-3 py-1 text-xs font-medium text-white transition hover:bg-slate-700 focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:outline-none"
+            className="shrink-0 rounded-full bg-[#3c4043] px-3 py-1.5 text-xs font-medium text-[#e8eaed] transition hover:bg-[#5f6368] focus-visible:ring-2 focus-visible:ring-[#8ab4f8] focus-visible:outline-none"
           >
             Assistir em silêncio
           </button>
         </div>
       </header>
-      <ul className="divide-y divide-slate-100">
+      <ul className="divide-y divide-[#3c4043]">
         {sala.pessoas.map((p) => (
           <LinhaAoVivo key={p.identity} pessoa={p} />
         ))}
@@ -152,16 +155,16 @@ function CardDaSala({
 
 function CardDoHistorico({ reuniao }: { reuniao: ReuniaoNoHistorico }): JSX.Element {
   return (
-    <article className="rounded border border-slate-200 p-4">
-      <header className="mb-2 flex items-baseline justify-between">
-        <h3 className="font-medium text-slate-900">{reuniao.sala}</h3>
-        <span className="flex gap-2 text-sm text-slate-500">
+    <article className="rounded-xl border border-[#3c4043] bg-[#2a2b2e] p-5">
+      <header className="mb-3 flex flex-wrap items-baseline justify-between gap-3">
+        <h3 className="font-mono text-[#e8eaed]">{reuniao.sala}</h3>
+        <span className="flex gap-2 text-sm text-[#9aa0a6]">
           <span>{dataEHora(reuniao.inicio)}</span>
           {reuniao.duracaoMinutos !== null && <span>{`${reuniao.duracaoMinutos} min`}</span>}
           <span>{`pico de ${reuniao.picoParticipantes}`}</span>
         </span>
       </header>
-      <ul className="divide-y divide-slate-100">
+      <ul className="divide-y divide-[#3c4043]">
         {reuniao.participacoes.map((p) => (
           <LinhaDoHistorico key={`${p.identity}-${p.entrou}`} p={p} />
         ))}
@@ -202,35 +205,60 @@ export function PainelPage(): JSX.Element {
   }, []);
 
   return (
-    <main className="mx-auto max-w-3xl space-y-10 p-8">
-      <header>
-        <h1 className="text-2xl font-semibold text-slate-900">Painel</h1>
-        <p className="text-sm text-slate-500">
-          Somente leitura. O painel lê metadados do servidor e não entra nas reuniões.
-        </p>
+    <div className="min-h-screen bg-[#202124]">
+      <header className="flex items-center justify-between border-b border-[#3c4043] px-6 py-4">
+        <div className="flex items-baseline gap-3">
+          <Link to="/" className="text-xl font-medium text-[#e8eaed]">
+            Meet
+          </Link>
+          <span className="text-sm text-[#9aa0a6]">Painel</span>
+        </div>
+        <Link
+          to="/"
+          className="rounded-full px-3 py-1.5 text-sm text-[#9aa0a6] transition hover:bg-white/5 hover:text-[#e8eaed]"
+        >
+          Voltar
+        </Link>
       </header>
 
-      {erro && <p className="text-red-600">{erro}</p>}
+      <main className="mx-auto max-w-3xl space-y-10 px-6 py-10">
+        <p className="text-sm text-[#9aa0a6]">
+          Somente leitura. O painel lê metadados do servidor e não entra nas reuniões.
+        </p>
 
-      <section className="space-y-3">
-        <h2 className="text-sm font-medium tracking-wide text-slate-500 uppercase">Agora</h2>
-        {salas.length === 0 ? (
-          <p className="text-slate-500">Nenhuma reunião em andamento.</p>
-        ) : (
-          salas.map((s) => (
-            <CardDaSala key={s.sid} sala={s} onObservar={(slug) => navigate(`/observar/${slug}`)} />
-          ))
-        )}
-      </section>
+        {erro && <p className="text-[#f28b82]">{erro}</p>}
 
-      <section className="space-y-3">
-        <h2 className="text-sm font-medium tracking-wide text-slate-500 uppercase">Histórico</h2>
-        {historico.length === 0 ? (
-          <p className="text-slate-500">Nenhuma reunião registrada ainda.</p>
-        ) : (
-          historico.map((r) => <CardDoHistorico key={r.id} reuniao={r} />)
-        )}
-      </section>
-    </main>
+        <section className="space-y-3">
+          <h2 className="flex items-center gap-2 text-sm font-medium tracking-wide text-[#9aa0a6] uppercase">
+            Agora
+            {salas.length > 0 && (
+              <span className="rounded-full bg-[#3c4043] px-2 text-xs text-[#e8eaed]">
+                {salas.length}
+              </span>
+            )}
+          </h2>
+          {salas.length === 0 ? (
+            <p className="rounded-xl border border-dashed border-[#3c4043] p-6 text-[#9aa0a6]">
+              Nenhuma reunião em andamento.
+            </p>
+          ) : (
+            salas.map((s) => (
+              <CardDaSala key={s.sid} sala={s} onObservar={(slug) => navigate(`/observar/${slug}`)} />
+            ))
+          )}
+        </section>
+
+        <section className="space-y-3">
+          <h2 className="text-sm font-medium tracking-wide text-[#9aa0a6] uppercase">Histórico</h2>
+          {historico.length === 0 ? (
+            <p className="rounded-xl border border-dashed border-[#3c4043] p-6 text-[#9aa0a6]">
+              Nenhuma reunião registrada ainda.
+            </p>
+          ) : (
+            historico.map((r) => <CardDoHistorico key={r.id} reuniao={r} />)
+          )}
+        </section>
+      </main>
+    </div>
   );
 }

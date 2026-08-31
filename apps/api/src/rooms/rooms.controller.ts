@@ -1,6 +1,8 @@
 import {
   Body,
   Controller,
+  Delete,
+  ForbiddenException,
   Get,
   HttpCode,
   HttpStatus,
@@ -48,6 +50,26 @@ export class RoomsController {
   @UseGuards(JwtAuthGuard)
   listMine(@CurrentUser() atual: JwtPayload): Promise<RoomView[]> {
     return this.rooms.listMine(atual.sub);
+  }
+
+  /**
+   * Remove uma sala — só o criador ou um ADMIN. Arquiva (mantém o histórico) e
+   * derruba a reunião em curso.
+   */
+  @Delete(':slug')
+  @UseGuards(JwtAuthGuard)
+  @HttpCode(HttpStatus.NO_CONTENT)
+  async remove(@CurrentUser() atual: JwtPayload, @Param('slug') slug: string): Promise<void> {
+    const sala = await this.rooms.findBySlug(slug);
+    if (!sala) {
+      throw new NotFoundException('Sala não encontrada');
+    }
+    const ehDono = sala.createdById === atual.sub;
+    const ehAdmin = atual.role === 'ADMIN';
+    if (!ehDono && !ehAdmin) {
+      throw new ForbiddenException('Só o criador da sala ou um administrador pode removê-la');
+    }
+    await this.rooms.remove(slug);
   }
 
   @Post(':slug/token')

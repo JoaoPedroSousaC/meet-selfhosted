@@ -1,12 +1,11 @@
-import { useEffect, useState, type JSX } from 'react';
+import { useCallback, useEffect, useState, type JSX } from 'react';
 import { BrowserRouter, Link, Route, Routes, useNavigate } from 'react-router-dom';
 import { AuthProvider, useAuth } from './auth/AuthContext';
 import { LoginPage } from './auth/LoginPage';
-import { StatusPage } from './health/StatusPage';
 import { HomePage } from './rooms/HomePage';
 import { SalaPage } from './rooms/SalaPage';
 import { ModoObservacao } from './rooms/ModoObservacao';
-import { criarSala, listarSalas, type RoomView } from './rooms/api';
+import { criarSala, listarSalas, removerSala, type RoomView } from './rooms/api';
 import { PainelPage } from './painel/PainelPage';
 
 function Home(): JSX.Element {
@@ -14,43 +13,48 @@ function Home(): JSX.Element {
   const navigate = useNavigate();
   const [salas, setSalas] = useState<RoomView[]>([]);
 
-  useEffect(() => {
-    let ativo = true;
+  const recarregar = useCallback((): void => {
     listarSalas()
-      .then((encontradas) => {
-        if (ativo) setSalas(Array.isArray(encontradas) ? encontradas : []);
-      })
-      .catch(() => {
-        if (ativo) setSalas([]);
-      });
-    return () => {
-      ativo = false;
-    };
+      .then((encontradas) => setSalas(Array.isArray(encontradas) ? encontradas : []))
+      .catch(() => setSalas([]));
   }, []);
 
+  useEffect(() => recarregar(), [recarregar]);
+
   return (
-    <main className="mx-auto max-w-2xl p-8">
-      <header className="mb-8 flex items-center justify-between">
-        <h1 className="text-2xl font-semibold text-slate-900">Meet</h1>
+    <div className="min-h-screen bg-[#202124]">
+      <header className="flex items-center justify-between border-b border-[#3c4043] px-6 py-4">
+        <span className="text-xl font-medium text-[#e8eaed]">Meet</span>
         <div className="flex items-center gap-4">
           {user?.role === 'ADMIN' && (
-            <Link to="/painel" className="text-sm text-slate-500 underline">
+            <Link
+              to="/painel"
+              className="rounded-full px-3 py-1.5 text-sm text-[#8ab4f8] transition hover:bg-[#8ab4f8]/10"
+            >
               Painel
             </Link>
           )}
-          <span className="text-slate-700">{user?.name}</span>
-          <button onClick={() => void logout()} className="text-sm text-slate-500 underline">
+          <span className="text-sm text-[#9aa0a6]">{user?.name}</span>
+          <button
+            onClick={() => void logout()}
+            className="rounded-full px-3 py-1.5 text-sm text-[#9aa0a6] transition hover:bg-white/5 hover:text-[#e8eaed]"
+          >
             Sair
           </button>
         </div>
       </header>
-      <HomePage salas={salas} onCriar={criarSala} onNavegar={(c) => navigate(c)} />
-      {user?.role === 'ADMIN' && (
-        <section className="mt-10 border-t border-slate-200 pt-4">
-          <StatusPage />
-        </section>
-      )}
-    </main>
+      <main className="mx-auto max-w-4xl px-6 py-12">
+        <HomePage
+          salas={salas}
+          onCriar={criarSala}
+          onNavegar={(c) => navigate(c)}
+          onRemover={async (slug) => {
+            await removerSala(slug);
+            recarregar();
+          }}
+        />
+      </main>
+    </div>
   );
 }
 

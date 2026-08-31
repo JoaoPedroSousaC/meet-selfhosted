@@ -361,3 +361,82 @@ describe('POST /rooms/:slug/watch-token', () => {
       .expect(404);
   });
 });
+
+describe('DELETE /rooms/:slug', () => {
+  let app: INestApplication;
+  let jwt: JwtService;
+  const rooms = {
+    create: jest.fn(),
+    listMine: jest.fn(),
+    findBySlug: jest.fn(),
+    remove: jest.fn(),
+  };
+  const users = { findSafeById: jest.fn() };
+  const livekit = { issueAccessToken: jest.fn(), wsUrl: 'ws://localhost:7880' };
+
+  beforeEach(async () => {
+    rooms.findBySlug.mockReset();
+    rooms.remove.mockReset().mockResolvedValue(undefined);
+    const moduleRef = await Test.createTestingModule({
+      imports: [JwtModule.register({ secret: SEGREDO })],
+      controllers: [RoomsController],
+      providers: [
+        { provide: RoomsService, useValue: rooms },
+        { provide: UsersService, useValue: users },
+        { provide: LivekitService, useValue: livekit },
+        { provide: LogService, useValue: { registrarObservacao: jest.fn() } },
+      ],
+    }).compile();
+    app = moduleRef.createNestApplication();
+    app.use(cookieParser());
+    await app.init();
+    jwt = moduleRef.get(JwtService);
+  });
+
+  afterEach(async () => {
+    await app.close();
+  });
+
+  function sessao(sub: string, role: 'ADMIN' | 'USER'): string {
+    return `${SESSION_COOKIE}=${jwt.sign({ sub, role })}`;
+  }
+
+  it('recusa sem sessão', async () => {
+    await request(app.getHttpServer()).delete('/rooms/abc-defg-hij').expect(401);
+  });
+
+  it('deixa o criador remover a própria sala', async () => {
+    rooms.findBySlug.mockResolvedValue({ id: 'r1', slug: 'abc-defg-hij', createdById: 'u1' });
+    await request(app.getHttpServer())
+      .delete('/rooms/abc-defg-hij')
+      .set('Cookie', sessao('u1', 'USER'))
+      .expect(204);
+    expect(rooms.remove).toHaveBeenCalledWith('abc-defg-hij');
+  });
+
+  it('deixa um ADMIN remover a sala de outra pessoa', async () => {
+    rooms.findBySlug.mockResolvedValue({ id: 'r1', slug: 'abc-defg-hij', createdById: 'outro' });
+    await request(app.getHttpServer())
+      .delete('/rooms/abc-defg-hij')
+      .set('Cookie', sessao('admin1', 'ADMIN'))
+      .expect(204);
+    expect(rooms.remove).toHaveBeenCalledWith('abc-defg-hij');
+  });
+
+  it('recusa um USER removendo sala que não é dele com 403', async () => {
+    rooms.findBySlug.mockResolvedValue({ id: 'r1', slug: 'abc-defg-hij', createdById: 'outro' });
+    await request(app.getHttpServer())
+      .delete('/rooms/abc-defg-hij')
+      .set('Cookie', sessao('u1', 'USER'))
+      .expect(403);
+    expect(rooms.remove).not.toHaveBeenCalled();
+  });
+
+  it('responde 404 para sala inexistente', async () => {
+    rooms.findBySlug.mockResolvedValue(null);
+    await request(app.getHttpServer())
+      .delete('/rooms/aaa-bbbb-ccc')
+      .set('Cookie', sessao('u1', 'ADMIN'))
+      .expect(404);
+  });
+});
