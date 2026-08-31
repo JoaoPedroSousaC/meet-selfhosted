@@ -11,7 +11,7 @@ export type SafeUser = {
   role: Role;
 };
 
-const CAMPOS_SEGUROS = { id: true, email: true, name: true, role: true } as const;
+const SAFE_FIELDS = { id: true, email: true, name: true, role: true } as const;
 
 @Injectable()
 export class UsersService {
@@ -24,11 +24,11 @@ export class UsersService {
   findSafeById(id: string): Promise<SafeUser | null> {
     return this.prisma.user.findFirst({
       where: { id, deletedAt: null },
-      select: CAMPOS_SEGUROS,
+      select: SAFE_FIELDS,
     });
   }
 
-  async create(dados: {
+  async create(data: {
     email: string;
     name: string;
     password: string;
@@ -36,12 +36,12 @@ export class UsersService {
   }): Promise<SafeUser> {
     return this.prisma.user.create({
       data: {
-        email: dados.email,
-        name: dados.name,
-        passwordHash: await hashPassword(dados.password),
-        ...(dados.role ? { role: dados.role } : {}),
+        email: data.email,
+        name: data.name,
+        passwordHash: await hashPassword(data.password),
+        ...(data.role ? { role: data.role } : {}),
       },
-      select: CAMPOS_SEGUROS,
+      select: SAFE_FIELDS,
     });
   }
 }

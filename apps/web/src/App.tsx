@@ -3,23 +3,23 @@ import { BrowserRouter, Link, Route, Routes, useNavigate } from 'react-router-do
 import { AuthProvider, useAuth } from './auth/AuthContext';
 import { LoginPage } from './auth/LoginPage';
 import { HomePage } from './rooms/HomePage';
-import { SalaPage } from './rooms/SalaPage';
-import { ModoObservacao } from './rooms/ModoObservacao';
-import { criarSala, listarSalas, removerSala, type RoomView } from './rooms/api';
-import { PainelPage } from './painel/PainelPage';
+import { RoomPage } from './rooms/RoomPage';
+import { ObservationMode } from './rooms/ObservationMode';
+import { createRoom, listRooms, removeRoom, type RoomView } from './rooms/api';
+import { DashboardPage } from './dashboard/DashboardPage';
 
 function Home(): JSX.Element {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
-  const [salas, setSalas] = useState<RoomView[]>([]);
+  const [rooms, setRooms] = useState<RoomView[]>([]);
 
-  const recarregar = useCallback((): void => {
-    listarSalas()
-      .then((encontradas) => setSalas(Array.isArray(encontradas) ? encontradas : []))
-      .catch(() => setSalas([]));
+  const reload = useCallback((): void => {
+    listRooms()
+      .then((found) => setRooms(Array.isArray(found) ? found : []))
+      .catch(() => setRooms([]));
   }, []);
 
-  useEffect(() => recarregar(), [recarregar]);
+  useEffect(() => reload(), [reload]);
 
   return (
     <div className="min-h-screen bg-[#202124]">
@@ -28,7 +28,7 @@ function Home(): JSX.Element {
         <div className="flex items-center gap-4">
           {user?.role === 'ADMIN' && (
             <Link
-              to="/painel"
+              to="/dashboard"
               className="rounded-full px-3 py-1.5 text-sm text-[#8ab4f8] transition hover:bg-[#8ab4f8]/10"
             >
               Painel
@@ -45,12 +45,12 @@ function Home(): JSX.Element {
       </header>
       <main className="mx-auto max-w-4xl px-6 py-12">
         <HomePage
-          salas={salas}
-          onCriar={criarSala}
-          onNavegar={(c) => navigate(c)}
-          onRemover={async (slug) => {
-            await removerSala(slug);
-            recarregar();
+          rooms={rooms}
+          onCreate={createRoom}
+          onNavigate={(path) => navigate(path)}
+          onRemove={async (slug) => {
+            await removeRoom(slug);
+            reload();
           }}
         />
       </main>
@@ -58,42 +58,42 @@ function Home(): JSX.Element {
   );
 }
 
-function ExigeSessao({ children }: { children: JSX.Element }): JSX.Element {
+function RequireSession({ children }: { children: JSX.Element }): JSX.Element {
   const { user, loading, login } = useAuth();
   if (loading) return <p className="p-8 text-slate-500">Carregando…</p>;
   if (!user) return <LoginPage onLogin={login} />;
   return children;
 }
 
-function Conteudo(): JSX.Element {
+function Content(): JSX.Element {
   return (
     <Routes>
       <Route
         path="/"
         element={
-          <ExigeSessao>
+          <RequireSession>
             <Home />
-          </ExigeSessao>
+          </RequireSession>
         }
       />
       <Route
-        path="/painel"
+        path="/dashboard"
         element={
-          <ExigeSessao>
-            <PainelPage />
-          </ExigeSessao>
+          <RequireSession>
+            <DashboardPage />
+          </RequireSession>
         }
       />
       <Route
-        path="/observar/:slug"
+        path="/watch/:slug"
         element={
-          <ExigeSessao>
-            <ModoObservacao />
-          </ExigeSessao>
+          <RequireSession>
+            <ObservationMode />
+          </RequireSession>
         }
       />
       {/* A sala não exige sessão: quem tem o link entra digitando o nome. */}
-      <Route path="/sala/:slug" element={<SalaPage />} />
+      <Route path="/room/:slug" element={<RoomPage />} />
     </Routes>
   );
 }
@@ -102,7 +102,7 @@ export function App(): JSX.Element {
   return (
     <BrowserRouter>
       <AuthProvider>
-        <Conteudo />
+        <Content />
       </AuthProvider>
     </BrowserRouter>
   );

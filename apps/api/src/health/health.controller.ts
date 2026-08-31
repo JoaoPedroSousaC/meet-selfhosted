@@ -3,12 +3,12 @@ import type { Response } from 'express';
 import { PrismaService } from '../prisma/prisma.service';
 import { LivekitService } from '../livekit/livekit.service';
 
-type Estado = 'up' | 'down';
+type Status = 'up' | 'down';
 
 type HealthBody = {
   status: 'ok' | 'degraded';
-  database: Estado;
-  livekit: Estado;
+  database: Status;
+  livekit: Status;
 };
 
 @Controller('health')
@@ -22,18 +22,18 @@ export class HealthController {
   async check(@Res() res: Response<HealthBody>): Promise<void> {
     const [database, livekit] = await Promise.all([
       this.pingDatabase(),
-      this.livekit.isReachable().then((ok): Estado => (ok ? 'up' : 'down')),
+      this.livekit.isReachable().then((ok): Status => (ok ? 'up' : 'down')),
     ]);
-    const saudavel = database === 'up' && livekit === 'up';
+    const healthy = database === 'up' && livekit === 'up';
     const body: HealthBody = {
-      status: saudavel ? 'ok' : 'degraded',
+      status: healthy ? 'ok' : 'degraded',
       database,
       livekit,
     };
-    res.status(saudavel ? HttpStatus.OK : HttpStatus.SERVICE_UNAVAILABLE).json(body);
+    res.status(healthy ? HttpStatus.OK : HttpStatus.SERVICE_UNAVAILABLE).json(body);
   }
 
-  private async pingDatabase(): Promise<Estado> {
+  private async pingDatabase(): Promise<Status> {
     try {
       await this.prisma.$queryRaw`SELECT 1`;
       return 'up';

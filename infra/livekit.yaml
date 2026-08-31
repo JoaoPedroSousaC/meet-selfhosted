@@ -18,7 +18,7 @@ room:
 # O teto de participantes NAO e configuravel aqui: a LimitConfig do
 # livekit-server nao tem max_participant_per_room (esse campo e do LiveKit
 # Cloud). O limite vive em CreateRoom(maxParticipants), aplicado pela nossa
-# API na Fatia 3 — o que e coerente com auto_create: false.
+# API — o que e coerente com auto_create: false.
 
 keys:
   devkey: devsecretdevsecretdevsecretdevsecret

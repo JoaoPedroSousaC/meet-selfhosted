@@ -8,9 +8,9 @@ import { RoomsService } from './rooms.service';
 import { UsersService } from '../users/users.service';
 import { LivekitService } from '../livekit/livekit.service';
 import { SESSION_COOKIE } from '../auth/session';
-import { LogService } from '../painel/log.service';
+import { LogService } from '../dashboard/log.service';
 
-const SEGREDO = 'segredo-de-teste-com-mais-de-32-caracteres';
+const SECRET = 'segredo-de-teste-com-mais-de-32-caracteres';
 
 describe('RoomsController', () => {
   let app: INestApplication;
@@ -26,13 +26,13 @@ describe('RoomsController', () => {
     users.findSafeById.mockReset();
     livekit.issueAccessToken.mockReset();
     const moduleRef = await Test.createTestingModule({
-      imports: [JwtModule.register({ secret: SEGREDO })],
+      imports: [JwtModule.register({ secret: SECRET })],
       controllers: [RoomsController],
       providers: [
         { provide: RoomsService, useValue: rooms },
         { provide: UsersService, useValue: users },
         { provide: LivekitService, useValue: livekit },
-        { provide: LogService, useValue: { registrarObservacao: jest.fn() } },
+        { provide: LogService, useValue: { recordObservation: jest.fn() } },
       ],
     }).compile();
     app = moduleRef.createNestApplication();
@@ -45,7 +45,7 @@ describe('RoomsController', () => {
     await app.close();
   });
 
-  function sessao(): string {
+  function session(): string {
     return `${SESSION_COOKIE}=${jwt.sign({ sub: 'u1', role: 'USER' })}`;
   }
 
@@ -64,7 +64,7 @@ describe('RoomsController', () => {
 
     const res = await request(app.getHttpServer())
       .post('/rooms')
-      .set('Cookie', sessao())
+      .set('Cookie', session())
       .send({ name: 'Daily' })
       .expect(201);
 
@@ -75,7 +75,7 @@ describe('RoomsController', () => {
   it('rejeita nome vazio com 400', async () => {
     await request(app.getHttpServer())
       .post('/rooms')
-      .set('Cookie', sessao())
+      .set('Cookie', session())
       .send({ name: '' })
       .expect(400);
     expect(rooms.create).not.toHaveBeenCalled();
@@ -83,7 +83,7 @@ describe('RoomsController', () => {
 
   it('lista apenas as salas do usuário da sessão', async () => {
     rooms.listMine.mockResolvedValue([]);
-    await request(app.getHttpServer()).get('/rooms').set('Cookie', sessao()).expect(200);
+    await request(app.getHttpServer()).get('/rooms').set('Cookie', session()).expect(200);
     expect(rooms.listMine).toHaveBeenCalledWith('u1');
   });
 });
@@ -104,13 +104,13 @@ describe('POST /rooms/:slug/token', () => {
     users.findSafeById.mockReset();
     livekit.issueAccessToken.mockReset();
     const moduleRef = await Test.createTestingModule({
-      imports: [JwtModule.register({ secret: SEGREDO })],
+      imports: [JwtModule.register({ secret: SECRET })],
       controllers: [RoomsController],
       providers: [
         { provide: RoomsService, useValue: rooms },
         { provide: UsersService, useValue: users },
         { provide: LivekitService, useValue: livekit },
-        { provide: LogService, useValue: { registrarObservacao: jest.fn() } },
+        { provide: LogService, useValue: { recordObservation: jest.fn() } },
       ],
     }).compile();
     app = moduleRef.createNestApplication();
@@ -123,7 +123,7 @@ describe('POST /rooms/:slug/token', () => {
     await app.close();
   });
 
-  function sessao(): string {
+  function session(): string {
     return `${SESSION_COOKIE}=${jwt.sign({ sub: 'u1', role: 'USER' })}`;
   }
 
@@ -135,7 +135,7 @@ describe('POST /rooms/:slug/token', () => {
     rooms.findBySlug.mockResolvedValue(null);
     await request(app.getHttpServer())
       .post('/rooms/nao-existe-ok/token')
-      .set('Cookie', sessao())
+      .set('Cookie', session())
       .expect(404);
   });
 
@@ -151,14 +151,14 @@ describe('POST /rooms/:slug/token', () => {
 
     const res = await request(app.getHttpServer())
       .post('/rooms/abc-defg-hij/token')
-      .set('Cookie', sessao())
+      .set('Cookie', session())
       .expect(200);
 
     expect(res.body).toEqual({ token: 'jwt-do-livekit', wsUrl: 'ws://localhost:7880' });
     expect(JSON.stringify(res.body)).not.toContain('devsecret');
 
-    // identity e o id do usuario, nunca um nome digitado: e o que torna o
-    // log da fatia 5 rastreavel a uma pessoa real.
+    // A identity é o id do usuário, nunca um nome digitado: é o que torna o
+    // log de auditoria rastreável a uma pessoa real.
     expect(livekit.issueAccessToken).toHaveBeenCalledWith({
       identity: 'u1',
       name: 'João',
@@ -167,14 +167,13 @@ describe('POST /rooms/:slug/token', () => {
   });
 
   it('garante a sala no SFU antes de emitir o token', async () => {
-    // O SFU apaga salas vazias; sem recriar, um link antigo nunca abriria.
     rooms.findBySlug.mockResolvedValue({ id: 'r1', slug: 'abc-defg-hij', name: 'Daily' });
     users.findSafeById.mockResolvedValue({ id: 'u1', name: 'João', email: 'a@b.c', role: 'USER' });
     livekit.issueAccessToken.mockResolvedValue('jwt');
 
     await request(app.getHttpServer())
       .post('/rooms/abc-defg-hij/token')
-      .set('Cookie', sessao())
+      .set('Cookie', session())
       .expect(200);
 
     expect(livekit.createRoom).toHaveBeenCalledWith('abc-defg-hij', 25);
@@ -196,13 +195,13 @@ describe('POST /rooms/:slug/guest-token', () => {
     livekit.issueAccessToken.mockReset();
     livekit.createRoom.mockClear();
     const moduleRef = await Test.createTestingModule({
-      imports: [JwtModule.register({ secret: SEGREDO })],
+      imports: [JwtModule.register({ secret: SECRET })],
       controllers: [RoomsController],
       providers: [
         { provide: RoomsService, useValue: rooms },
         { provide: UsersService, useValue: users },
         { provide: LivekitService, useValue: livekit },
-        { provide: LogService, useValue: { registrarObservacao: jest.fn() } },
+        { provide: LogService, useValue: { recordObservation: jest.fn() } },
       ],
     }).compile();
     app = moduleRef.createNestApplication();
@@ -236,12 +235,12 @@ describe('POST /rooms/:slug/guest-token', () => {
       .send({ name: 'Visitante' })
       .expect(200);
 
-    const argumentos = livekit.issueAccessToken.mock.calls[0]?.[0] as {
+    const args = livekit.issueAccessToken.mock.calls[0]?.[0] as {
       identity: string;
       name: string;
     };
-    expect(argumentos.identity.startsWith('guest:')).toBe(true);
-    expect(argumentos.name).toBe('Visitante');
+    expect(args.identity.startsWith('guest:')).toBe(true);
+    expect(args.name).toBe('Visitante');
   });
 
   it('gera identity diferente a cada entrada', async () => {
@@ -249,17 +248,17 @@ describe('POST /rooms/:slug/guest-token', () => {
     rooms.findBySlug.mockResolvedValue({ id: 'r1', slug: 'abc-defg-hij', name: 'Daily' });
     livekit.issueAccessToken.mockResolvedValue('jwt');
 
-    for (const nome of ['A', 'B']) {
+    for (const name of ['A', 'B']) {
       await request(app.getHttpServer())
         .post('/rooms/abc-defg-hij/guest-token')
-        .send({ name: nome })
+        .send({ name })
         .expect(200);
     }
 
-    const [primeira, segunda] = livekit.issueAccessToken.mock.calls.map(
+    const [first, second] = livekit.issueAccessToken.mock.calls.map(
       (c) => (c[0] as { identity: string }).identity,
     );
-    expect(primeira).not.toBe(segunda);
+    expect(first).not.toBe(second);
   });
 
   it('responde 404 para sala inexistente', async () => {
@@ -292,13 +291,13 @@ describe('POST /rooms/:slug/watch-token', () => {
     users.findSafeById.mockReset();
     livekit.issueWatchToken.mockReset();
     const moduleRef = await Test.createTestingModule({
-      imports: [JwtModule.register({ secret: SEGREDO })],
+      imports: [JwtModule.register({ secret: SECRET })],
       controllers: [RoomsController],
       providers: [
         { provide: RoomsService, useValue: rooms },
         { provide: UsersService, useValue: users },
         { provide: LivekitService, useValue: livekit },
-        { provide: LogService, useValue: { registrarObservacao: jest.fn() } },
+        { provide: LogService, useValue: { recordObservation: jest.fn() } },
       ],
     }).compile();
     app = moduleRef.createNestApplication();
@@ -311,7 +310,7 @@ describe('POST /rooms/:slug/watch-token', () => {
     await app.close();
   });
 
-  function sessao(role: 'ADMIN' | 'USER'): string {
+  function session(role: 'ADMIN' | 'USER'): string {
     return `${SESSION_COOKIE}=${jwt.sign({ sub: 'u1', role })}`;
   }
 
@@ -324,7 +323,7 @@ describe('POST /rooms/:slug/watch-token', () => {
     // este token, qualquer pessoa espionaria qualquer sala.
     await request(app.getHttpServer())
       .post('/rooms/abc-defg-hij/watch-token')
-      .set('Cookie', sessao('USER'))
+      .set('Cookie', session('USER'))
       .expect(403);
     expect(livekit.issueWatchToken).not.toHaveBeenCalled();
   });
@@ -341,11 +340,10 @@ describe('POST /rooms/:slug/watch-token', () => {
 
     const res = await request(app.getHttpServer())
       .post('/rooms/abc-defg-hij/watch-token')
-      .set('Cookie', sessao('ADMIN'))
+      .set('Cookie', session('ADMIN'))
       .expect(200);
 
     expect(res.body).toEqual({ token: 'jwt-de-observador', wsUrl: 'ws://localhost:7880' });
-    // A identity carrega o prefixo de observador com o id do admin embutido.
     expect(livekit.issueWatchToken).toHaveBeenCalledWith({
       identity: 'observer:u1',
       name: 'Fiscal',
@@ -357,7 +355,7 @@ describe('POST /rooms/:slug/watch-token', () => {
     rooms.findBySlug.mockResolvedValue(null);
     await request(app.getHttpServer())
       .post('/rooms/aaa-bbbb-ccc/watch-token')
-      .set('Cookie', sessao('ADMIN'))
+      .set('Cookie', session('ADMIN'))
       .expect(404);
   });
 });
@@ -378,13 +376,13 @@ describe('DELETE /rooms/:slug', () => {
     rooms.findBySlug.mockReset();
     rooms.remove.mockReset().mockResolvedValue(undefined);
     const moduleRef = await Test.createTestingModule({
-      imports: [JwtModule.register({ secret: SEGREDO })],
+      imports: [JwtModule.register({ secret: SECRET })],
       controllers: [RoomsController],
       providers: [
         { provide: RoomsService, useValue: rooms },
         { provide: UsersService, useValue: users },
         { provide: LivekitService, useValue: livekit },
-        { provide: LogService, useValue: { registrarObservacao: jest.fn() } },
+        { provide: LogService, useValue: { recordObservation: jest.fn() } },
       ],
     }).compile();
     app = moduleRef.createNestApplication();
@@ -397,7 +395,7 @@ describe('DELETE /rooms/:slug', () => {
     await app.close();
   });
 
-  function sessao(sub: string, role: 'ADMIN' | 'USER'): string {
+  function session(sub: string, role: 'ADMIN' | 'USER'): string {
     return `${SESSION_COOKIE}=${jwt.sign({ sub, role })}`;
   }
 
@@ -409,7 +407,7 @@ describe('DELETE /rooms/:slug', () => {
     rooms.findBySlug.mockResolvedValue({ id: 'r1', slug: 'abc-defg-hij', createdById: 'u1' });
     await request(app.getHttpServer())
       .delete('/rooms/abc-defg-hij')
-      .set('Cookie', sessao('u1', 'USER'))
+      .set('Cookie', session('u1', 'USER'))
       .expect(204);
     expect(rooms.remove).toHaveBeenCalledWith('abc-defg-hij');
   });
@@ -418,7 +416,7 @@ describe('DELETE /rooms/:slug', () => {
     rooms.findBySlug.mockResolvedValue({ id: 'r1', slug: 'abc-defg-hij', createdById: 'outro' });
     await request(app.getHttpServer())
       .delete('/rooms/abc-defg-hij')
-      .set('Cookie', sessao('admin1', 'ADMIN'))
+      .set('Cookie', session('admin1', 'ADMIN'))
       .expect(204);
     expect(rooms.remove).toHaveBeenCalledWith('abc-defg-hij');
   });
@@ -427,7 +425,7 @@ describe('DELETE /rooms/:slug', () => {
     rooms.findBySlug.mockResolvedValue({ id: 'r1', slug: 'abc-defg-hij', createdById: 'outro' });
     await request(app.getHttpServer())
       .delete('/rooms/abc-defg-hij')
-      .set('Cookie', sessao('u1', 'USER'))
+      .set('Cookie', session('u1', 'USER'))
       .expect(403);
     expect(rooms.remove).not.toHaveBeenCalled();
   });
@@ -436,7 +434,7 @@ describe('DELETE /rooms/:slug', () => {
     rooms.findBySlug.mockResolvedValue(null);
     await request(app.getHttpServer())
       .delete('/rooms/aaa-bbbb-ccc')
-      .set('Cookie', sessao('u1', 'ADMIN'))
+      .set('Cookie', session('u1', 'ADMIN'))
       .expect(404);
   });
 });

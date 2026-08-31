@@ -1,11 +1,11 @@
-export type Layout = 'automatico' | 'mosaico' | 'destaque';
+export type Layout = 'auto' | 'grid' | 'spotlight';
 
-export const LAYOUTS: Array<{ valor: Layout; titulo: string; descricao: string }> = [
+export const LAYOUTS: Array<{ value: Layout; title: string; description: string }> = [
   {
-    valor: 'automatico',
-    titulo: 'Automático',
-    descricao: 'Muda sozinho quando alguém apresenta',
+    value: 'auto',
+    title: 'Automático',
+    description: 'Muda sozinho quando alguém apresenta',
   },
-  { valor: 'mosaico', titulo: 'Mosaico', descricao: 'Todos do mesmo tamanho' },
-  { valor: 'destaque', titulo: 'Destaque', descricao: 'Só quem está fixado ou apresentando' },
+  { value: 'grid', title: 'Mosaico', description: 'Todos do mesmo tamanho' },
+  { value: 'spotlight', title: 'Destaque', description: 'Só quem está fixado ou apresentando' },
 ];

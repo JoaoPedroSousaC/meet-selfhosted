@@ -3,10 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { StatusPage } from './StatusPage';
 
 function mockFetch(body: unknown, ok = true): void {
-  vi.stubGlobal(
-    'fetch',
-    vi.fn().mockResolvedValue({ ok, json: () => Promise.resolve(body) }),
-  );
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok, json: () => Promise.resolve(body) }));
 }
 
 afterEach(() => vi.unstubAllGlobals());
@@ -16,15 +13,15 @@ describe('StatusPage', () => {
     mockFetch({ status: 'ok', database: 'up', livekit: 'up' });
     render(<StatusPage />);
     expect(await screen.findByText('Tudo no ar')).toBeInTheDocument();
-    expect(screen.getByTestId('estado-database')).toHaveTextContent('no ar');
-    expect(screen.getByTestId('estado-livekit')).toHaveTextContent('no ar');
+    expect(screen.getByTestId('status-database')).toHaveTextContent('no ar');
+    expect(screen.getByTestId('status-livekit')).toHaveTextContent('no ar');
   });
 
   it('aponta qual dependência caiu', async () => {
     mockFetch({ status: 'degraded', database: 'up', livekit: 'down' }, false);
     render(<StatusPage />);
     expect(await screen.findByText('Serviço degradado')).toBeInTheDocument();
-    expect(screen.getByTestId('estado-livekit')).toHaveTextContent('fora do ar');
+    expect(screen.getByTestId('status-livekit')).toHaveTextContent('fora do ar');
   });
 
   it('avisa quando a própria API está inacessível', async () => {

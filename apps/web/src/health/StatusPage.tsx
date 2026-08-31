@@ -1,16 +1,16 @@
 import type { JSX } from 'react';
-import { useHealth, type Estado } from './useHealth';
+import { useHealth, type Status } from './useHealth';
 
-function Linha({ nome, estado }: { nome: string; estado: Estado }): JSX.Element {
-  const noAr = estado === 'up';
+function Row({ name, status }: { name: string; status: Status }): JSX.Element {
+  const isUp = status === 'up';
   return (
     <li className="flex items-center justify-between border-b border-slate-200 py-3">
-      <span className="text-slate-700">{nome}</span>
+      <span className="text-slate-700">{name}</span>
       <span
-        data-testid={`estado-${nome.toLowerCase()}`}
-        className={noAr ? 'font-medium text-emerald-600' : 'font-medium text-red-600'}
+        data-testid={`status-${name.toLowerCase()}`}
+        className={isUp ? 'font-medium text-emerald-600' : 'font-medium text-red-600'}
       >
-        {noAr ? 'no ar' : 'fora do ar'}
+        {isUp ? 'no ar' : 'fora do ar'}
       </span>
     </li>
   );
@@ -30,8 +30,8 @@ export function StatusPage(): JSX.Element {
             {data.status === 'ok' ? 'Tudo no ar' : 'Serviço degradado'}
           </p>
           <ul>
-            <Linha nome="Database" estado={data.database} />
-            <Linha nome="Livekit" estado={data.livekit} />
+            <Row name="Database" status={data.database} />
+            <Row name="Livekit" status={data.livekit} />
           </ul>
         </>
       )}

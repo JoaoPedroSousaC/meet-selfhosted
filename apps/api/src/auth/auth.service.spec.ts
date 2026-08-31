@@ -6,9 +6,9 @@ import type { UsersService } from '../users/users.service';
 describe('AuthService.login', () => {
   const jwt = { signAsync: jest.fn().mockResolvedValue('jwt-assinado') };
 
-  function build(usuarioEncontrado: unknown): AuthService {
+  function build(foundUser: unknown): AuthService {
     const users = {
-      findByEmail: jest.fn().mockResolvedValue(usuarioEncontrado),
+      findByEmail: jest.fn().mockResolvedValue(foundUser),
     } as unknown as UsersService;
     return new AuthService(users, jwt as never, { getOrThrow: () => 12 } as never);
   }
@@ -42,10 +42,7 @@ describe('AuthService.login', () => {
   });
 
   it('usa a mesma exceção para email inexistente e senha errada', async () => {
-    // Mensagens distintas revelariam quais emails existem no sistema.
-    const semUsuario = build(null);
-    await expect(semUsuario.login('ninguem@empresa.com', 'x')).rejects.toThrow(
-      'Credenciais inválidas',
-    );
+    const noUser = build(null);
+    await expect(noUser.login('ninguem@empresa.com', 'x')).rejects.toThrow('Credenciais inválidas');
   });
 });

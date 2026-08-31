@@ -82,12 +82,9 @@ describe('LivekitService.issueWatchToken', () => {
 
     expect(video.room).toBe('abc-defg-hij');
     expect(video.roomJoin).toBe(true);
-    // Recebe áudio e vídeo...
     expect(video.canSubscribe).toBe(true);
-    // ...mas não publica nada: sem câmera, sem microfone, sem chat.
     expect(video.canPublish).toBe(false);
     expect(video.canPublishData).toBe(false);
-    // E é invisível: o LiveKit não anuncia sua presença aos participantes.
     expect(video.hidden).toBe(true);
   });
 });

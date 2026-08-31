@@ -10,15 +10,15 @@ export class RolesGuard implements CanActivate {
   constructor(private readonly reflector: Reflector) {}
 
   canActivate(ctx: ExecutionContext): boolean {
-    const exigidos = this.reflector.getAllAndOverride<Role[] | undefined>(ROLES_KEY, [
+    const required = this.reflector.getAllAndOverride<Role[] | undefined>(ROLES_KEY, [
       ctx.getHandler(),
       ctx.getClass(),
     ]);
-    if (!exigidos || exigidos.length === 0) {
+    if (!required || required.length === 0) {
       return true;
     }
     const req = ctx.switchToHttp().getRequest<Request & { user?: JwtPayload }>();
-    if (!req.user || !exigidos.includes(req.user.role)) {
+    if (!req.user || !required.includes(req.user.role)) {
       throw new ForbiddenException('Permissão insuficiente');
     }
     return true;

@@ -10,20 +10,20 @@ import { Roles } from './roles.decorator';
 import { RolesGuard } from './roles.guard';
 import { SESSION_COOKIE, type JwtPayload } from './session';
 
-const SEGREDO = 'segredo-de-teste-com-mais-de-32-caracteres';
+const SECRET = 'segredo-de-teste-com-mais-de-32-caracteres';
 
-@Controller('protegido')
-class ControllerDeTeste {
-  @Get('qualquer')
+@Controller('protected')
+class TestController {
+  @Get('any')
   @UseGuards(JwtAuthGuard)
-  qualquer(@CurrentUser() user: JwtPayload): JwtPayload {
+  any(@CurrentUser() user: JwtPayload): JwtPayload {
     return user;
   }
 
-  @Get('so-admin')
+  @Get('admin-only')
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles('ADMIN')
-  soAdmin(): { ok: true } {
+  adminOnly(): { ok: true } {
     return { ok: true };
   }
 }
@@ -34,9 +34,9 @@ describe('JwtAuthGuard e RolesGuard', () => {
 
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({
-      imports: [JwtModule.register({ secret: SEGREDO })],
-      controllers: [ControllerDeTeste],
-      providers: [{ provide: ConfigService, useValue: { getOrThrow: () => SEGREDO } }],
+      imports: [JwtModule.register({ secret: SECRET })],
+      controllers: [TestController],
+      providers: [{ provide: ConfigService, useValue: { getOrThrow: () => SECRET } }],
     }).compile();
     app = moduleRef.createNestApplication();
     app.use(cookieParser());
@@ -48,41 +48,41 @@ describe('JwtAuthGuard e RolesGuard', () => {
     await app.close();
   });
 
-  function cookieDe(payload: JwtPayload): string {
+  function cookieFor(payload: JwtPayload): string {
     return `${SESSION_COOKIE}=${jwt.sign(payload)}`;
   }
 
   it('responde 401 sem cookie de sessão', async () => {
-    await request(app.getHttpServer()).get('/protegido/qualquer').expect(401);
+    await request(app.getHttpServer()).get('/protected/any').expect(401);
   });
 
   it('responde 401 com token assinado por outro segredo', async () => {
-    const intruso = new JwtService({ secret: 'outro-segredo-com-mais-de-32-caracteres' });
+    const intruder = new JwtService({ secret: 'outro-segredo-com-mais-de-32-caracteres' });
     await request(app.getHttpServer())
-      .get('/protegido/qualquer')
-      .set('Cookie', `${SESSION_COOKIE}=${intruso.sign({ sub: 'u1', role: 'ADMIN' })}`)
+      .get('/protected/any')
+      .set('Cookie', `${SESSION_COOKIE}=${intruder.sign({ sub: 'u1', role: 'ADMIN' })}`)
       .expect(401);
   });
 
   it('injeta o usuário do token no handler', async () => {
     const res = await request(app.getHttpServer())
-      .get('/protegido/qualquer')
-      .set('Cookie', cookieDe({ sub: 'u1', role: 'USER' }))
+      .get('/protected/any')
+      .set('Cookie', cookieFor({ sub: 'u1', role: 'USER' }))
       .expect(200);
     expect(res.body).toMatchObject({ sub: 'u1', role: 'USER' });
   });
 
   it('responde 403 quando o papel não basta', async () => {
     await request(app.getHttpServer())
-      .get('/protegido/so-admin')
-      .set('Cookie', cookieDe({ sub: 'u1', role: 'USER' }))
+      .get('/protected/admin-only')
+      .set('Cookie', cookieFor({ sub: 'u1', role: 'USER' }))
       .expect(403);
   });
 
   it('deixa passar o papel correto', async () => {
     await request(app.getHttpServer())
-      .get('/protegido/so-admin')
-      .set('Cookie', cookieDe({ sub: 'u1', role: 'ADMIN' }))
+      .get('/protected/admin-only')
+      .set('Cookie', cookieFor({ sub: 'u1', role: 'ADMIN' }))
       .expect(200);
   });
 });

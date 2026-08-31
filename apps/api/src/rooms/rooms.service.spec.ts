@@ -3,7 +3,7 @@ import type { LivekitService } from '../livekit/livekit.service';
 import type { PrismaService } from '../prisma/prisma.service';
 
 describe('RoomsService.create', () => {
-  const criadaNoBanco = {
+  const createdRow = {
     id: 'r1',
     slug: 'abc-defg-hij',
     name: 'Daily',
@@ -13,9 +13,9 @@ describe('RoomsService.create', () => {
   function build() {
     const prisma = {
       room: {
-        create: jest.fn().mockResolvedValue(criadaNoBanco),
+        create: jest.fn().mockResolvedValue(createdRow),
         findFirst: jest.fn().mockResolvedValue(null),
-        findMany: jest.fn().mockResolvedValue([criadaNoBanco]),
+        findMany: jest.fn().mockResolvedValue([createdRow]),
       },
     };
     const livekit = { createRoom: jest.fn().mockResolvedValue(undefined) };
@@ -28,38 +28,36 @@ describe('RoomsService.create', () => {
 
   it('grava a sala com um slug válido e devolve a projeção', async () => {
     const { service, prisma } = build();
-    const sala = await service.create('u1', 'Daily');
+    const room = await service.create('u1', 'Daily');
 
-    expect(sala).toEqual(criadaNoBanco);
-    const dados = prisma.room.create.mock.calls[0]?.[0]?.data as Record<string, unknown>;
-    expect(dados['slug']).toMatch(/^[a-z]{3}-[a-z]{4}-[a-z]{3}$/);
-    expect(dados['createdById']).toBe('u1');
+    expect(room).toEqual(createdRow);
+    const data = prisma.room.create.mock.calls[0]?.[0]?.data as Record<string, unknown>;
+    expect(data['slug']).toMatch(/^[a-z]{3}-[a-z]{4}-[a-z]{3}$/);
+    expect(data['createdById']).toBe('u1');
   });
 
   it('cria a sala no LiveKit com o teto de participantes', async () => {
     const { service, livekit } = build();
     await service.create('u1', 'Daily');
 
-    // O slug vem do retorno do banco, nao do valor gerado antes de gravar:
-    // o registro persistido e a fonte de verdade.
-    expect(livekit.createRoom).toHaveBeenCalledWith(criadaNoBanco.slug, MAX_PARTICIPANTS);
+    // O slug vem do retorno do banco, não do valor gerado antes de gravar:
+    // o registro persistido é a fonte de verdade.
+    expect(livekit.createRoom).toHaveBeenCalledWith(createdRow.slug, MAX_PARTICIPANTS);
     expect(MAX_PARTICIPANTS).toBe(25);
   });
 
   it('cria no LiveKit somente depois de gravar no banco', async () => {
-    // Ordem importa: auto_create e false, entao uma sala no SFU sem registro
-    // no Postgres deixaria o log da fatia 5 incompleto.
     const { service, prisma, livekit } = build();
-    const ordem: string[] = [];
+    const order: string[] = [];
     prisma.room.create.mockImplementation(async () => {
-      ordem.push('banco');
-      return criadaNoBanco;
+      order.push('db');
+      return createdRow;
     });
     livekit.createRoom.mockImplementation(async () => {
-      ordem.push('livekit');
+      order.push('livekit');
     });
 
     await service.create('u1', 'Daily');
-    expect(ordem).toEqual(['banco', 'livekit']);
+    expect(order).toEqual(['db', 'livekit']);
   });
 });

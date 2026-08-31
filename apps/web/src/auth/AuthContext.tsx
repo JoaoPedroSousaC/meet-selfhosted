@@ -25,20 +25,20 @@ export function AuthProvider({ children }: { children: ReactNode }): JSX.Element
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    let ativo = true;
+    let active = true;
     api
       .me()
-      .then((encontrado) => {
-        if (ativo) setUser(encontrado);
+      .then((found) => {
+        if (active) setUser(found);
       })
       .catch(() => {
-        if (ativo) setUser(null);
+        if (active) setUser(null);
       })
       .finally(() => {
-        if (ativo) setLoading(false);
+        if (active) setLoading(false);
       });
     return () => {
-      ativo = false;
+      active = false;
     };
   }, []);
 
@@ -51,9 +51,9 @@ export function AuthProvider({ children }: { children: ReactNode }): JSX.Element
     setUser(null);
   }, []);
 
-  const valor = useMemo(() => ({ user, loading, login, logout }), [user, loading, login, logout]);
+  const value = useMemo(() => ({ user, loading, login, logout }), [user, loading, login, logout]);
 
-  return <AuthContext.Provider value={valor}>{children}</AuthContext.Provider>;
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
 export function useAuth(): AuthContextValue {

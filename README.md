@@ -90,7 +90,7 @@ as duas dependências.
 
 **Fatia 5 — Painel de controle: concluída.** Webhooks do LiveKit com assinatura
 validada, log append-only auditável, projeções em sessões e participações, e
-painel somente leitura em `/painel` para contas `ADMIN`.
+painel somente leitura em `/dashboard` para contas `ADMIN`.
 
 **Entrada de convidado.** Quem tem o link entra sem conta, informando apenas o
 nome. O painel marca esses participantes como convidados: o nome é

@@ -31,26 +31,23 @@ export class AuthController {
 
   @Post('register')
   @UsePipes(new ZodValidationPipe(registerSchema))
-  register(@Body() dados: RegisterDto): Promise<SafeUser> {
-    return this.auth.register(dados);
+  register(@Body() dto: RegisterDto): Promise<SafeUser> {
+    return this.auth.register(dto);
   }
 
   @Post('login')
   @HttpCode(HttpStatus.OK)
   @UsePipes(new ZodValidationPipe(loginSchema))
-  async login(
-    @Body() dados: LoginDto,
-    @Res({ passthrough: true }) res: Response,
-  ): Promise<SafeUser> {
-    const { user, token } = await this.auth.login(dados.email, dados.password);
-    res.cookie(SESSION_COOKIE, token, this.opcoesCookie());
+  async login(@Body() dto: LoginDto, @Res({ passthrough: true }) res: Response): Promise<SafeUser> {
+    const { user, token } = await this.auth.login(dto.email, dto.password);
+    res.cookie(SESSION_COOKIE, token, this.cookieOptions());
     return user;
   }
 
   @Get('me')
   @UseGuards(JwtAuthGuard)
-  async me(@CurrentUser() atual: JwtPayload): Promise<SafeUser> {
-    const user = await this.users.findSafeById(atual.sub);
+  async me(@CurrentUser() current: JwtPayload): Promise<SafeUser> {
+    const user = await this.users.findSafeById(current.sub);
     if (!user) {
       throw new UnauthorizedException('Sessão inválida');
     }
@@ -60,19 +57,19 @@ export class AuthController {
   @Post('logout')
   @HttpCode(HttpStatus.NO_CONTENT)
   logout(@Res({ passthrough: true }) res: Response): void {
-    res.clearCookie(SESSION_COOKIE, { ...this.opcoesCookie(), maxAge: undefined });
+    res.clearCookie(SESSION_COOKIE, { ...this.cookieOptions(), maxAge: undefined });
   }
 
-  private opcoesCookie(): CookieOptions {
-    const horas = this.config.getOrThrow<number>('SESSION_TTL_HOURS');
+  private cookieOptions(): CookieOptions {
+    const hours = this.config.getOrThrow<number>('SESSION_TTL_HOURS');
     return {
       httpOnly: true,
       sameSite: 'strict',
       // secure exige HTTPS; em desenvolvimento (http://localhost) o cookie
-      // seria descartado pelo navegador. Caddy com TLS chega na Fatia 6.
+      // seria descartado pelo navegador.
       secure: process.env['NODE_ENV'] === 'production',
       path: '/',
-      maxAge: horas * 60 * 60 * 1000,
+      maxAge: hours * 60 * 60 * 1000,
     };
   }
 }

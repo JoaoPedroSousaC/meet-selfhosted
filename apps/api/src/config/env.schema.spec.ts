@@ -17,13 +17,13 @@ describe('validateEnv', () => {
   });
 
   it('usa 3000 como PORT padrão quando ausente', () => {
-    const { PORT: _omitido, ...semPorta } = valid;
-    expect(validateEnv(semPorta).PORT).toBe(3000);
+    const { PORT: _omitted, ...withoutPort } = valid;
+    expect(validateEnv(withoutPort).PORT).toBe(3000);
   });
 
   it('rejeita ambiente sem DATABASE_URL, citando o campo', () => {
-    const { DATABASE_URL: _omitido, ...semBanco } = valid;
-    expect(() => validateEnv(semBanco)).toThrow(/DATABASE_URL/);
+    const { DATABASE_URL: _omitted, ...withoutDatabase } = valid;
+    expect(() => validateEnv(withoutDatabase)).toThrow(/DATABASE_URL/);
   });
 
   it('rejeita LIVEKIT_API_SECRET com menos de 32 caracteres', () => {

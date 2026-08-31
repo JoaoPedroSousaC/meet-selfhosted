@@ -32,7 +32,7 @@ describe('isValidRoomSlug', () => {
     ['hífen sobrando no fim', 'abc-defg-hij-'],
     ['espaço em volta', ' abc-defg-hij '],
     ['string vazia', ''],
-  ])('rejeita %s', (_caso, entrada) => {
-    expect(isValidRoomSlug(entrada)).toBe(false);
+  ])('rejeita %s', (_case, input) => {
+    expect(isValidRoomSlug(input)).toBe(false);
   });
 });

@@ -31,7 +31,7 @@ describe('POST /auth/register', () => {
     await app.close();
   });
 
-  const valido = {
+  const valid = {
     email: 'joao@empresa.com',
     name: 'João',
     password: 'senha-secreta-123',
@@ -40,21 +40,21 @@ describe('POST /auth/register', () => {
   it('cria a conta e devolve 201 sem o hash da senha', async () => {
     authService.register.mockResolvedValue({
       id: 'u1',
-      email: valido.email,
-      name: valido.name,
+      email: valid.email,
+      name: valid.name,
       role: 'USER',
     });
 
-    const res = await request(app.getHttpServer()).post('/auth/register').send(valido).expect(201);
+    const res = await request(app.getHttpServer()).post('/auth/register').send(valid).expect(201);
 
-    expect(res.body).toEqual({ id: 'u1', email: valido.email, name: 'João', role: 'USER' });
+    expect(res.body).toEqual({ id: 'u1', email: valid.email, name: 'João', role: 'USER' });
     expect(JSON.stringify(res.body)).not.toContain('passwordHash');
   });
 
   it('rejeita email malformado com 400', async () => {
     await request(app.getHttpServer())
       .post('/auth/register')
-      .send({ ...valido, email: 'nao-e-email' })
+      .send({ ...valid, email: 'nao-e-email' })
       .expect(400);
     expect(authService.register).not.toHaveBeenCalled();
   });
@@ -62,7 +62,7 @@ describe('POST /auth/register', () => {
   it('rejeita senha curta com 400', async () => {
     await request(app.getHttpServer())
       .post('/auth/register')
-      .send({ ...valido, password: 'curta' })
+      .send({ ...valid, password: 'curta' })
       .expect(400);
     expect(authService.register).not.toHaveBeenCalled();
   });
@@ -70,7 +70,7 @@ describe('POST /auth/register', () => {
   it('propaga 409 quando o email ja existe', async () => {
     const { ConflictException } = await import('@nestjs/common');
     authService.register.mockRejectedValue(new ConflictException('Email já cadastrado'));
-    await request(app.getHttpServer()).post('/auth/register').send(valido).expect(409);
+    await request(app.getHttpServer()).post('/auth/register').send(valid).expect(409);
   });
 });
 
@@ -115,7 +115,7 @@ describe('POST /auth/login', () => {
       role: 'USER',
     });
 
-    // O token nunca aparece no corpo — so no cookie.
+    // O token nunca aparece no corpo — só no cookie.
     expect(JSON.stringify(res.body)).not.toContain('jwt-assinado');
 
     const cookie = (res.headers['set-cookie'] as unknown as string[])[0] as string;

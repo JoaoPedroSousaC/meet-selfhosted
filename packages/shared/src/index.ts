@@ -1,8 +1,3 @@
 export { ROOM_SLUG_PATTERN, generateRoomSlug, isValidRoomSlug } from './room-slug';
-export { PREFIXO_CONVIDADO, ehConvidado, identityDeConvidado } from './convidado';
-export {
-  PREFIXO_OBSERVADOR,
-  ehObservador,
-  identityDeObservador,
-  userIdDoObservador,
-} from './observador';
+export { GUEST_PREFIX, createGuestIdentity, isGuest } from './guest';
+export { OBSERVER_PREFIX, createObserverIdentity, getObserverUserId, isObserver } from './observer';

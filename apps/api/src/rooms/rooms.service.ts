@@ -14,7 +14,7 @@ export type RoomView = {
   createdAt: Date;
 };
 
-const CAMPOS = { id: true, slug: true, name: true, createdAt: true } as const;
+const FIELDS = { id: true, slug: true, name: true, createdAt: true } as const;
 
 @Injectable()
 export class RoomsService {
@@ -24,16 +24,16 @@ export class RoomsService {
   ) {}
 
   async create(userId: string, name: string): Promise<RoomView> {
-    const sala = await this.prisma.room.create({
+    const room = await this.prisma.room.create({
       data: { slug: generateRoomSlug(), name, createdById: userId },
-      select: CAMPOS,
+      select: FIELDS,
     });
 
     // Depois do banco, nunca antes: uma sala no SFU sem registro correspondente
-    // deixaria o log de auditoria da Fatia 5 incompleto.
-    await this.livekit.createRoom(sala.slug, MAX_PARTICIPANTS);
+    // deixaria o log de auditoria incompleto.
+    await this.livekit.createRoom(room.slug, MAX_PARTICIPANTS);
 
-    return sala;
+    return room;
   }
 
   findBySlug(slug: string): Promise<Room | null> {
@@ -42,29 +42,26 @@ export class RoomsService {
 
   /**
    * Arquiva a sala (soft delete: preserva o histórico de auditoria) e a encerra
-   * no SFU, derrubando qualquer reunião em curso. Só o criador ou um ADMIN pode
-   * remover — a checagem de permissão é do controller; aqui a regra é só não
-   * deixar remover o que já foi removido.
+   * no SFU, derrubando qualquer reunião em curso. A checagem de permissão é do
+   * controller; aqui a regra é só não deixar remover o que já foi removido.
    */
   async remove(slug: string): Promise<void> {
-    const sala = await this.findBySlug(slug);
-    if (!sala) {
+    const room = await this.findBySlug(slug);
+    if (!room) {
       throw new NotFoundException('Sala não encontrada');
     }
     await this.prisma.room.update({
-      where: { id: sala.id },
+      where: { id: room.id },
       data: { archivedAt: new Date() },
     });
-    // Encerra a reunião ativa. Idempotente: se a sala não existir no SFU
-    // (nunca teve reunião), o LiveKit não reclama.
-    await this.livekit.deleteRoom(sala.slug);
+    await this.livekit.deleteRoom(room.slug);
   }
 
   listMine(userId: string): Promise<RoomView[]> {
     return this.prisma.room.findMany({
       where: { createdById: userId, archivedAt: null },
       orderBy: { createdAt: 'desc' },
-      select: CAMPOS,
+      select: FIELDS,
     });
   }
 }

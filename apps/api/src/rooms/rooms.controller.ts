@@ -12,7 +12,7 @@ import {
   UnauthorizedException,
   UseGuards,
 } from '@nestjs/common';
-import { identityDeConvidado, identityDeObservador } from '@meet/shared';
+import { createGuestIdentity, createObserverIdentity } from '@meet/shared';
 import { CurrentUser } from '../auth/current-user.decorator';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { Roles } from '../auth/roles.decorator';
@@ -20,7 +20,7 @@ import { RolesGuard } from '../auth/roles.guard';
 import type { JwtPayload } from '../auth/session';
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
 import { LivekitService } from '../livekit/livekit.service';
-import { LogService } from '../painel/log.service';
+import { LogService } from '../dashboard/log.service';
 import { UsersService } from '../users/users.service';
 import { createRoomSchema, type CreateRoomDto } from './dto/create-room.dto';
 import { guestTokenSchema, type GuestTokenDto } from './dto/guest-token.dto';
@@ -40,33 +40,29 @@ export class RoomsController {
   // Pipe no parâmetro, não com @UsePipes no método: @UsePipes aplica o pipe a
   // TODOS os argumentos, e o @CurrentUser seria validado contra o schema do body.
   create(
-    @CurrentUser() atual: JwtPayload,
-    @Body(new ZodValidationPipe(createRoomSchema)) dados: CreateRoomDto,
+    @CurrentUser() current: JwtPayload,
+    @Body(new ZodValidationPipe(createRoomSchema)) dto: CreateRoomDto,
   ): Promise<RoomView> {
-    return this.rooms.create(atual.sub, dados.name);
+    return this.rooms.create(current.sub, dto.name);
   }
 
   @Get()
   @UseGuards(JwtAuthGuard)
-  listMine(@CurrentUser() atual: JwtPayload): Promise<RoomView[]> {
-    return this.rooms.listMine(atual.sub);
+  listMine(@CurrentUser() current: JwtPayload): Promise<RoomView[]> {
+    return this.rooms.listMine(current.sub);
   }
 
-  /**
-   * Remove uma sala — só o criador ou um ADMIN. Arquiva (mantém o histórico) e
-   * derruba a reunião em curso.
-   */
   @Delete(':slug')
   @UseGuards(JwtAuthGuard)
   @HttpCode(HttpStatus.NO_CONTENT)
-  async remove(@CurrentUser() atual: JwtPayload, @Param('slug') slug: string): Promise<void> {
-    const sala = await this.rooms.findBySlug(slug);
-    if (!sala) {
+  async remove(@CurrentUser() current: JwtPayload, @Param('slug') slug: string): Promise<void> {
+    const room = await this.rooms.findBySlug(slug);
+    if (!room) {
       throw new NotFoundException('Sala não encontrada');
     }
-    const ehDono = sala.createdById === atual.sub;
-    const ehAdmin = atual.role === 'ADMIN';
-    if (!ehDono && !ehAdmin) {
+    const isOwner = room.createdById === current.sub;
+    const isAdmin = current.role === 'ADMIN';
+    if (!isOwner && !isAdmin) {
       throw new ForbiddenException('Só o criador da sala ou um administrador pode removê-la');
     }
     await this.rooms.remove(slug);
@@ -76,14 +72,14 @@ export class RoomsController {
   @UseGuards(JwtAuthGuard)
   @HttpCode(HttpStatus.OK)
   async token(
-    @CurrentUser() atual: JwtPayload,
+    @CurrentUser() current: JwtPayload,
     @Param('slug') slug: string,
   ): Promise<{ token: string; wsUrl: string }> {
-    const sala = await this.rooms.findBySlug(slug);
-    if (!sala) {
+    const room = await this.rooms.findBySlug(slug);
+    if (!room) {
       throw new NotFoundException('Sala não encontrada');
     }
-    const user = await this.users.findSafeById(atual.sub);
+    const user = await this.users.findSafeById(current.sub);
     if (!user) {
       throw new UnauthorizedException('Sessão inválida');
     }
@@ -92,11 +88,11 @@ export class RoomsController {
     // auto_create é false. Sem recriar aqui, quem abrisse um link de uma sala
     // que esvaziou receberia "requested room does not exist" e nunca entraria.
     // CreateRoom sobre sala existente é inofensivo.
-    await this.livekit.createRoom(sala.slug, MAX_PARTICIPANTS);
+    await this.livekit.createRoom(room.slug, MAX_PARTICIPANTS);
     const token = await this.livekit.issueAccessToken({
       identity: user.id,
       name: user.name,
-      room: sala.slug,
+      room: room.slug,
     });
     return { token, wsUrl: this.livekit.wsUrl };
   }
@@ -111,25 +107,25 @@ export class RoomsController {
   @Roles('ADMIN')
   @HttpCode(HttpStatus.OK)
   async watchToken(
-    @CurrentUser() atual: JwtPayload,
+    @CurrentUser() current: JwtPayload,
     @Param('slug') slug: string,
   ): Promise<{ token: string; wsUrl: string }> {
-    const sala = await this.rooms.findBySlug(slug);
-    if (!sala) {
+    const room = await this.rooms.findBySlug(slug);
+    if (!room) {
       throw new NotFoundException('Sala não encontrada');
     }
-    const user = await this.users.findSafeById(atual.sub);
+    const user = await this.users.findSafeById(current.sub);
     if (!user) {
       throw new UnauthorizedException('Sessão inválida');
     }
     // Registra a observação antes de entregar o token: o rastro de quem
     // observou o quê existe mesmo que o admin nunca chegue a conectar.
-    await this.log.registrarObservacao(sala.slug, user.id, user.name);
+    await this.log.recordObservation(room.slug, user.id, user.name);
 
     const token = await this.livekit.issueWatchToken({
-      identity: identityDeObservador(user.id),
+      identity: createObserverIdentity(user.id),
       name: user.name,
-      room: sala.slug,
+      room: room.slug,
     });
     return { token, wsUrl: this.livekit.wsUrl };
   }
@@ -138,27 +134,24 @@ export class RoomsController {
    * Entrada sem conta: a pessoa só digita o nome. A identity recebe o prefixo
    * de convidado, e é nova a cada entrada — o LiveKit exige identity única por
    * sala, e reaproveitá-la expulsaria quem já estivesse dentro.
-   *
-   * O nome é auto-declarado, não autenticado. O painel de auditoria precisa
-   * exibir isso; caso contrário o histórico afirma mais do que sabe.
    */
   @Post(':slug/guest-token')
   @HttpCode(HttpStatus.OK)
   async guestToken(
     @Param('slug') slug: string,
-    @Body(new ZodValidationPipe(guestTokenSchema)) dados: GuestTokenDto,
+    @Body(new ZodValidationPipe(guestTokenSchema)) dto: GuestTokenDto,
   ): Promise<{ token: string; wsUrl: string }> {
-    const sala = await this.rooms.findBySlug(slug);
-    if (!sala) {
+    const room = await this.rooms.findBySlug(slug);
+    if (!room) {
       throw new NotFoundException('Sala não encontrada');
     }
 
-    await this.livekit.createRoom(sala.slug, MAX_PARTICIPANTS);
+    await this.livekit.createRoom(room.slug, MAX_PARTICIPANTS);
 
     const token = await this.livekit.issueAccessToken({
-      identity: identityDeConvidado(),
-      name: dados.name,
-      room: sala.slug,
+      identity: createGuestIdentity(),
+      name: dto.name,
+      room: room.slug,
     });
     return { token, wsUrl: this.livekit.wsUrl };
   }

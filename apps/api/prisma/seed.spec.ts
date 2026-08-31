@@ -1,4 +1,4 @@
-import { semearAdmin, ADMIN_PADRAO } from './seed';
+import { seedAdmin, DEFAULT_ADMIN } from './seed';
 
 type PrismaFake = {
   user: {
@@ -7,39 +7,38 @@ type PrismaFake = {
   };
 };
 
-function fake(existente: unknown): PrismaFake {
+function fake(existing: unknown): PrismaFake {
   return {
     user: {
-      findUnique: jest.fn().mockResolvedValue(existente),
-      create: jest.fn().mockResolvedValue({ email: ADMIN_PADRAO.email }),
+      findUnique: jest.fn().mockResolvedValue(existing),
+      create: jest.fn().mockResolvedValue({ email: DEFAULT_ADMIN.email }),
     },
   };
 }
 
-describe('semearAdmin', () => {
-  const ambienteOriginal = process.env['NODE_ENV'];
+describe('seedAdmin', () => {
+  const originalNodeEnv = process.env['NODE_ENV'];
   afterEach(() => {
-    process.env['NODE_ENV'] = ambienteOriginal;
+    process.env['NODE_ENV'] = originalNodeEnv;
   });
 
   it('cria a conta admin quando ela não existe', async () => {
     const prisma = fake(null);
-    const r = await semearAdmin(prisma as never);
+    const r = await seedAdmin(prisma as never);
 
-    expect(r).toEqual({ email: 'admin@mail.com', criado: true });
-    const dados = prisma.user.create.mock.calls[0]?.[0]?.data as Record<string, unknown>;
-    expect(dados['email']).toBe('admin@mail.com');
-    expect(dados['role']).toBe('ADMIN');
-    // A senha e gravada como hash Argon2id, nunca em claro.
-    expect(dados['passwordHash']).toMatch(/^\$argon2id\$/);
-    expect(JSON.stringify(dados)).not.toContain('senha#123');
+    expect(r).toEqual({ email: 'admin@mail.com', created: true });
+    const data = prisma.user.create.mock.calls[0]?.[0]?.data as Record<string, unknown>;
+    expect(data['email']).toBe('admin@mail.com');
+    expect(data['role']).toBe('ADMIN');
+    expect(data['passwordHash']).toMatch(/^\$argon2id\$/);
+    expect(JSON.stringify(data)).not.toContain('senha#123');
   });
 
   it('é idempotente: não recria se a conta já existe', async () => {
     const prisma = fake({ id: 'u1', email: 'admin@mail.com' });
-    const r = await semearAdmin(prisma as never);
+    const r = await seedAdmin(prisma as never);
 
-    expect(r).toEqual({ email: 'admin@mail.com', criado: false });
+    expect(r).toEqual({ email: 'admin@mail.com', created: false });
     expect(prisma.user.create).not.toHaveBeenCalled();
   });
 
@@ -48,7 +47,7 @@ describe('semearAdmin', () => {
     delete process.env['ADMIN_EMAIL'];
     delete process.env['ADMIN_PASSWORD'];
     const prisma = fake(null);
-    await expect(semearAdmin(prisma as never)).rejects.toThrow(/produção/);
+    await expect(seedAdmin(prisma as never)).rejects.toThrow(/produção/);
     expect(prisma.user.create).not.toHaveBeenCalled();
   });
 
@@ -60,14 +59,14 @@ describe('semearAdmin', () => {
     process.env['ADMIN_PASSWORD'] = 'uma-senha-real-e-longa';
     const prisma = fake(null);
 
-    const r = await semearAdmin(prisma as never);
+    const r = await seedAdmin(prisma as never);
 
-    expect(r).toEqual({ email: 'chefe@empresa.com', criado: true });
-    const dados = prisma.user.create.mock.calls[0]?.[0]?.data as Record<string, unknown>;
-    expect(dados['email']).toBe('chefe@empresa.com');
-    expect(dados['role']).toBe('ADMIN');
-    expect(dados['passwordHash']).toMatch(/^\$argon2id\$/);
-    expect(JSON.stringify(dados)).not.toContain('uma-senha-real-e-longa');
+    expect(r).toEqual({ email: 'chefe@empresa.com', created: true });
+    const data = prisma.user.create.mock.calls[0]?.[0]?.data as Record<string, unknown>;
+    expect(data['email']).toBe('chefe@empresa.com');
+    expect(data['role']).toBe('ADMIN');
+    expect(data['passwordHash']).toMatch(/^\$argon2id\$/);
+    expect(JSON.stringify(data)).not.toContain('uma-senha-real-e-longa');
 
     delete process.env['ADMIN_EMAIL'];
     delete process.env['ADMIN_PASSWORD'];

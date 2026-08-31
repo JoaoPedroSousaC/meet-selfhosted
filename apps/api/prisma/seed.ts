@@ -1,11 +1,11 @@
 import { PrismaClient } from '@prisma/client';
 import { hashPassword } from '../src/auth/password';
 
-export const ADMIN_PADRAO = {
+export const DEFAULT_ADMIN = {
   email: 'admin@mail.com',
   name: 'Administrador',
-  // Credencial de desenvolvimento, conhecida e publica. Por isso o seed
-  // recusa usa-la em producao.
+  // Credencial de desenvolvimento, conhecida e pública. Por isso o seed
+  // recusa usá-la em produção.
   password: 'senha#123',
 } as const;
 
@@ -14,28 +14,28 @@ export const ADMIN_PADRAO = {
  *
  * Em produção, a credencial vem de ADMIN_EMAIL/ADMIN_PASSWORD — é assim que o
  * admin nasce numa VPS. A conta padrão (senha pública) só serve em dev, e o
- * seed recusa cria-la em produção para ela nunca vazar para um servidor real.
+ * seed recusa criá-la em produção para ela nunca vazar para um servidor real.
  */
-export async function semearAdmin(
+export async function seedAdmin(
   prisma: PrismaClient,
-): Promise<{ email: string; criado: boolean }> {
-  const emailEnv = process.env['ADMIN_EMAIL'];
-  const senhaEnv = process.env['ADMIN_PASSWORD'];
-  const daEnv = emailEnv !== undefined && senhaEnv !== undefined;
+): Promise<{ email: string; created: boolean }> {
+  const envEmail = process.env['ADMIN_EMAIL'];
+  const envPassword = process.env['ADMIN_PASSWORD'];
+  const fromEnv = envEmail !== undefined && envPassword !== undefined;
 
-  if (!daEnv && process.env['NODE_ENV'] === 'production') {
+  if (!fromEnv && process.env['NODE_ENV'] === 'production') {
     throw new Error(
       'Em produção defina ADMIN_EMAIL e ADMIN_PASSWORD — a conta padrão tem senha pública.',
     );
   }
 
-  const email = daEnv ? (emailEnv as string) : ADMIN_PADRAO.email;
-  const password = daEnv ? (senhaEnv as string) : ADMIN_PADRAO.password;
-  const name = daEnv ? email : ADMIN_PADRAO.name;
+  const email = fromEnv ? (envEmail as string) : DEFAULT_ADMIN.email;
+  const password = fromEnv ? (envPassword as string) : DEFAULT_ADMIN.password;
+  const name = fromEnv ? email : DEFAULT_ADMIN.name;
 
-  const existente = await prisma.user.findUnique({ where: { email } });
-  if (existente) {
-    return { email, criado: false };
+  const existing = await prisma.user.findUnique({ where: { email } });
+  if (existing) {
+    return { email, created: false };
   }
 
   await prisma.user.create({
@@ -47,18 +47,18 @@ export async function semearAdmin(
     },
   });
 
-  return { email, criado: true };
+  return { email, created: true };
 }
 
-// Executado por `prisma db seed`. Ignorado quando o modulo e so importado.
+// Executado por `prisma db seed`. Ignorado quando o módulo é só importado.
 if (require.main === module) {
   const prisma = new PrismaClient();
-  semearAdmin(prisma)
-    .then(({ email, criado }) => {
-      console.log(criado ? `Conta ADMIN criada: ${email}` : `Conta ADMIN já existia: ${email}`);
+  seedAdmin(prisma)
+    .then(({ email, created }) => {
+      console.log(created ? `Conta ADMIN criada: ${email}` : `Conta ADMIN já existia: ${email}`);
     })
-    .catch((erro: Error) => {
-      console.error(erro.message);
+    .catch((error: Error) => {
+      console.error(error.message);
       process.exitCode = 1;
     })
     .finally(() => void prisma.$disconnect());

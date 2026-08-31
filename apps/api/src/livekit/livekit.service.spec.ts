@@ -19,7 +19,10 @@ describe('LivekitService', () => {
     const moduleRef = await Test.createTestingModule({
       providers: [
         LivekitService,
-        { provide: ConfigService, useValue: { getOrThrow: (k: string) => env[k], get: (k: string) => env[k] } },
+        {
+          provide: ConfigService,
+          useValue: { getOrThrow: (k: string) => env[k], get: (k: string) => env[k] },
+        },
       ],
     }).compile();
     return moduleRef.get(LivekitService);
