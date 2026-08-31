@@ -145,3 +145,82 @@ Para promover a conta a `ADMIN` (o painel da Fatia 5 vai exigir):
 docker exec meet-postgres-1 psql -U meet -d meet \
   -c "UPDATE \"User\" SET role='ADMIN' WHERE email='voce@empresa.com';"
 ```
+
+## Deploy em produção (Docker + nginx)
+
+Tudo roda em containers: nginx (serve o web e faz proxy), a API, o PostgreSQL e
+o LiveKit. Você sobe com um comando.
+
+### 1. Pré-requisitos na VPS
+
+- Docker e Docker Compose instalados.
+- **IP público** e um **domínio** apontando para ele (registro A) — ex.:
+  `meet.seu-dominio.com`.
+- **Firewall** liberando:
+  - `80` e `443` TCP (nginx / HTTPS)
+  - `50000-50019` UDP (mídia WebRTC — vai direto do navegador para a VPS)
+  - `7881` TCP (fallback ICE/TCP)
+
+### 2. Configurar os segredos
+
+```bash
+cp infra/.env.prod.example infra/.env
+# edite infra/.env — nunca comite este arquivo
+```
+
+Gere os segredos fortes com `openssl rand -hex 32`. Preencha:
+`POSTGRES_PASSWORD`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET`, `JWT_SECRET`, o
+primeiro admin (`ADMIN_EMAIL` / `ADMIN_PASSWORD`) e o `LIVEKIT_PUBLIC_URL`
+(com TLS: `wss://meet.seu-dominio.com`).
+
+### 3. Subir
+
+```bash
+cd infra
+docker compose -f docker-compose.prod.yml --env-file .env up -d --build
+```
+
+No primeiro boot a API aplica as migrações e cria o admin a partir do `.env`
+(idempotente). Verifique:
+
+```bash
+curl http://SEU-IP/api/health     # {"status":"ok","database":"up","livekit":"up"}
+```
+
+Abra `http://SEU-IP` e entre com o admin do `.env`. **Troque a senha depois.**
+
+### 4. Ativar o HTTPS (necessário num domínio real)
+
+Sem TLS a câmera não liga fora de `localhost` — o navegador exige HTTPS. Com o
+DNS já apontando para a VPS:
+
+```bash
+# na VPS, com a stack no ar em HTTP:
+docker run --rm -v "$PWD/certbot/conf:/etc/letsencrypt" \
+  -v "$PWD/certbot/www:/var/www/certbot" -p 80:80 certbot/certbot \
+  certonly --standalone -d meet.SEU-DOMINIO.com
+```
+
+Depois, em [infra/nginx/nginx.conf](infra/nginx/nginx.conf), comente o `server`
+de HTTP e descomente os dois blocos de HTTPS (trocando `meet.SEU-DOMINIO.com`);
+em [infra/docker-compose.prod.yml](infra/docker-compose.prod.yml) descomente a
+porta `443` e os volumes do certbot do nginx; ajuste `LIVEKIT_PUBLIC_URL` para
+`wss://meet.SEU-DOMINIO.com` no `.env`. Recrie: `docker compose ... up -d --build`.
+Renove os certificados com `certbot renew` num cron.
+
+### Comandos úteis
+
+```bash
+docker compose -f docker-compose.prod.yml --env-file .env logs -f api
+docker compose -f docker-compose.prod.yml --env-file .env down        # para tudo (mantém os dados)
+docker compose -f docker-compose.prod.yml --env-file .env down -v     # apaga o volume do Postgres
+docker compose -f docker-compose.prod.yml --env-file .env exec postgres \
+  pg_dump -U meet meet > backup.sql                                   # backup do banco
+```
+
+### Redes muito restritivas (TURN)
+
+Com IP público, a maioria conecta direto. Em redes corporativas que bloqueiam
+UDP, é preciso um TURN sobre TLS na 443 — o LiveKit tem um embutido
+(`turn` no config) ou use coturn. Só configure se ver usuários travando na
+conexão; não é obrigatório para o funcionamento padrão.

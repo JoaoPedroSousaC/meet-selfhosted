@@ -9,7 +9,10 @@ const env: Record<string, string> = {
 };
 
 function service(): LivekitService {
-  return new LivekitService({ getOrThrow: (k: string) => env[k] } as unknown as ConfigService);
+  return new LivekitService({
+    getOrThrow: (k: string) => env[k],
+    get: (k: string) => env[k],
+  } as unknown as ConfigService);
 }
 
 type Claims = {
@@ -86,5 +89,34 @@ describe('LivekitService.issueWatchToken', () => {
     expect(video.canPublishData).toBe(false);
     // E é invisível: o LiveKit não anuncia sua presença aos participantes.
     expect(video.hidden).toBe(true);
+  });
+});
+
+describe('URL pública do SFU', () => {
+  it('entrega ao navegador a LIVEKIT_PUBLIC_URL quando definida', () => {
+    const s = new LivekitService({
+      getOrThrow: (k: string) =>
+        ({
+          LIVEKIT_URL: 'ws://livekit:7880',
+          LIVEKIT_API_KEY: 'k',
+          LIVEKIT_API_SECRET: 'devsecretdevsecretdevsecretdevsecret',
+        })[k],
+      get: (k: string) => (k === 'LIVEKIT_PUBLIC_URL' ? 'wss://meet.exemplo.com' : undefined),
+    } as never);
+    // A API fala com livekit:7880 internamente, mas o navegador recebe o domínio.
+    expect(s.wsUrl).toBe('wss://meet.exemplo.com');
+  });
+
+  it('cai para a URL interna quando não há pública (dev)', () => {
+    const s = new LivekitService({
+      getOrThrow: (k: string) =>
+        ({
+          LIVEKIT_URL: 'ws://localhost:7880',
+          LIVEKIT_API_KEY: 'k',
+          LIVEKIT_API_SECRET: 'devsecretdevsecretdevsecretdevsecret',
+        })[k],
+      get: () => undefined,
+    } as never);
+    expect(s.wsUrl).toBe('ws://localhost:7880');
   });
 });

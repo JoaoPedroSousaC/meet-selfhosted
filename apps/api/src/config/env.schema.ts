@@ -3,6 +3,10 @@ import { z } from 'zod';
 export const envSchema = z.object({
   DATABASE_URL: z.string().url(),
   LIVEKIT_URL: z.string().url(),
+  // URL pública do SFU, entregue ao navegador. A API fala com o LiveKit pela
+  // rede interna (LIVEKIT_URL), mas o navegador precisa do endereço externo —
+  // em dev os dois coincidem, em produção não. Ausente = usa LIVEKIT_URL.
+  LIVEKIT_PUBLIC_URL: z.string().url().optional(),
   LIVEKIT_API_KEY: z.string().min(1),
   LIVEKIT_API_SECRET: z
     .string()

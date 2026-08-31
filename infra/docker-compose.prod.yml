@@ -1,0 +1,86 @@
+name: meet-prod
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  livekit:
+    image: livekit/livekit-server:v1.13.6
+    restart: unless-stopped
+    # keys.yaml é gerado a partir das variáveis antes de o servidor subir.
+    entrypoint:
+      - sh
+      - -c
+      - |
+        printf '%s: %s\n' "$$LIVEKIT_API_KEY" "$$LIVEKIT_API_SECRET" > /etc/livekit/keys.yaml
+        chmod 600 /etc/livekit/keys.yaml
+        sed "s/__LIVEKIT_API_KEY__/$$LIVEKIT_API_KEY/" /etc/livekit.template.yaml > /etc/livekit/config.yaml
+        exec /livekit-server --config /etc/livekit/config.yaml
+    environment:
+      LIVEKIT_API_KEY: ${LIVEKIT_API_KEY}
+      LIVEKIT_API_SECRET: ${LIVEKIT_API_SECRET}
+    volumes:
+      - ./livekit.prod.yaml:/etc/livekit.template.yaml:ro
+      - livekit_keys:/etc/livekit
+    ports:
+      # Mídia WebRTC: vai direto do navegador para cá, sem passar pelo nginx.
+      - '50000-50019:50000-50019/udp'
+      - '7881:7881/tcp'
+
+  api:
+    build:
+      context: ..
+      dockerfile: apps/api/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      livekit:
+        condition: service_started
+    environment:
+      NODE_ENV: production
+      PORT: 3100
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}?schema=public
+      # Interna: a API fala com o SFU pela rede do compose.
+      LIVEKIT_URL: ws://livekit:7880
+      # Pública: o que o navegador usa. wss://SEU-DOMINIO (o nginx faz /rtc).
+      LIVEKIT_PUBLIC_URL: ${LIVEKIT_PUBLIC_URL}
+      LIVEKIT_API_KEY: ${LIVEKIT_API_KEY}
+      LIVEKIT_API_SECRET: ${LIVEKIT_API_SECRET}
+      JWT_SECRET: ${JWT_SECRET}
+      SESSION_TTL_HOURS: ${SESSION_TTL_HOURS:-12}
+      # Primeiro admin (idempotente). Troque a senha depois de entrar.
+      ADMIN_EMAIL: ${ADMIN_EMAIL}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD}
+
+  nginx:
+    build:
+      context: ..
+      dockerfile: infra/nginx/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      - api
+      - livekit
+    ports:
+      - '80:80'
+      # - '443:443'   # descomente ao ativar o TLS (README)
+    # volumes para o certbot, ao ativar HTTPS:
+    # volumes:
+    #   - ./certbot/conf:/etc/letsencrypt:ro
+    #   - ./certbot/www:/var/www/certbot:ro
+
+volumes:
+  postgres_data:
+  livekit_keys:
