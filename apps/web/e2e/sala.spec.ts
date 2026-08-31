@@ -460,6 +460,69 @@ test('convidado recebe 404 em sala inexistente', async ({ browser }) => {
   await contexto.close();
 });
 
+test('o admin observa em silêncio: vê os outros e não aparece para eles', async ({
+  browser,
+  request,
+}) => {
+  await request.post('/api/auth/register', { data: CONVIDADO, failOnStatusCode: false });
+
+  // Dois participantes normais na sala.
+  const contextoP1 = await browser.newContext({ permissions: ['camera', 'microphone'] });
+  const p1 = await contextoP1.newPage();
+  await entrarNaConta(p1, ANFITRIAO);
+  await p1.getByLabel('Nome da sala').fill('Observada');
+  await p1.getByRole('button', { name: 'Criar sala' }).click();
+  await p1.waitForURL(/\/sala\//);
+  const slug = p1.url().split('/sala/')[1] ?? '';
+  await p1.getByRole('button', { name: 'Entrar na sala' }).click();
+
+  const contextoP2 = await browser.newContext({ permissions: ['camera', 'microphone'] });
+  const p2 = await contextoP2.newPage();
+  await entrarNaConta(p2, CONVIDADO);
+  await p2.goto(`/sala/${slug}`);
+  await p2.getByRole('button', { name: 'Entrar na sala' }).click();
+  await expect(p1.getByTestId('tile-participante')).toHaveCount(2, { timeout: 45_000 });
+
+  // Cada participante vê 2 tiles: o próprio e o do outro. Nem mais.
+  await expect(p2.getByTestId('tile-participante')).toHaveCount(2, { timeout: 45_000 });
+
+  // O admin entra em modo observação — conta ADMIN é a anfitriã, mas por outra
+  // sessão para não conflitar a identity.
+  const contextoAdmin = await browser.newContext();
+  const admin = await contextoAdmin.newPage();
+  await entrarNaConta(admin, ANFITRIAO);
+  await admin.goto(`/observar/${slug}`);
+
+  // O observador vê os dois participantes...
+  await expect(admin.getByText(/Modo invisível/)).toBeVisible();
+  await expect(admin.getByTestId('tile-participante')).toHaveCount(2, { timeout: 30_000 });
+
+  // ...e os participantes continuam vendo só dois tiles — o admin é invisível.
+  await expect(p1.getByTestId('tile-participante')).toHaveCount(2);
+  await expect(p2.getByTestId('tile-participante')).toHaveCount(2);
+
+  // A contagem do painel não inclui o observador.
+  await expect
+    .poll(
+      async () => {
+        const r = await admin.request.get('/api/admin/salas-ativas');
+        const salas = (await r.json()) as Array<{
+          nome: string;
+          participantes: number;
+          observadores: number;
+        }>;
+        const sala = salas.find((s) => s.nome === slug);
+        return sala ? `${sala.participantes}/${sala.observadores}` : '';
+      },
+      { timeout: 30_000 },
+    )
+    .toBe('2/1');
+
+  await contextoAdmin.close();
+  await contextoP1.close();
+  await contextoP2.close();
+});
+
 test('a reunião aparece no painel e vira histórico', async ({ browser, request }) => {
   const { paginaA, paginaB, slug, contextos } = await abrirSalaComDuasPessoas(browser, request);
   await expect(paginaB.getByTestId('tile-participante')).toHaveCount(2, { timeout: 45_000 });

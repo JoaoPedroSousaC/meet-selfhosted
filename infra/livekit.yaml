@@ -3,9 +3,10 @@ bind_addresses:
   - ""
 
 rtc:
-  # Uma porta UDP basta em desenvolvimento. Em producao usa-se uma por vCPU
-  # (ex.: 7882-7885). udp_port e port_range_start/end sao mutuamente exclusivos.
-  udp_port: 7882
+  # Faixa de portas em vez de uma so: com varios pares simultaneos (uma reuniao
+  # mais um observador invisivel, por exemplo) uma unica porta UDP satura o ICE
+  # e alguem nao fecha a conexao. Uma por vCPU e a recomendacao do LiveKit.
+  udp_port: 7882-7892
   use_external_ip: false
 
 room:

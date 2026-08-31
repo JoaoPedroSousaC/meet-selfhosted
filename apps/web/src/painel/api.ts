@@ -12,6 +12,8 @@ export type SalaAoVivo = {
   nome: string;
   sid: string;
   participantes: number;
+  /** Admins observando em silêncio — contados, mas fora da lista de pessoas. */
+  observadores: number;
   desde: string;
   pessoas: PessoaAoVivo[];
 };

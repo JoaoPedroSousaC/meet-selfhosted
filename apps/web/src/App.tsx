@@ -5,6 +5,7 @@ import { LoginPage } from './auth/LoginPage';
 import { StatusPage } from './health/StatusPage';
 import { HomePage } from './rooms/HomePage';
 import { SalaPage } from './rooms/SalaPage';
+import { ModoObservacao } from './rooms/ModoObservacao';
 import { criarSala, listarSalas, type RoomView } from './rooms/api';
 import { PainelPage } from './painel/PainelPage';
 
@@ -76,6 +77,14 @@ function Conteudo(): JSX.Element {
         element={
           <ExigeSessao>
             <PainelPage />
+          </ExigeSessao>
+        }
+      />
+      <Route
+        path="/observar/:slug"
+        element={
+          <ExigeSessao>
+            <ModoObservacao />
           </ExigeSessao>
         }
       />
