@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { TrackSource, type ParticipantInfo } from '@livekit/protocol';
-import { ehConvidado } from '@meet/shared';
+import { ehConvidado, ehObservador } from '@meet/shared';
 import { LivekitService } from '../livekit/livekit.service';
 import { PrismaService } from '../prisma/prisma.service';
 
@@ -18,6 +18,8 @@ export type SalaAoVivo = {
   nome: string;
   sid: string;
   participantes: number;
+  /** Admins observando em silêncio — contados, mas fora da lista de pessoas. */
+  observadores: number;
   desde: string;
   pessoas: PessoaAoVivo[];
 };
@@ -61,11 +63,17 @@ export class PainelService {
 
     return Promise.all(
       salas.map(async (sala) => {
-        const pessoas = await this.livekit.listParticipants(sala.name);
+        const todos = await this.livekit.listParticipants(sala.name);
+        // Observadores invisíveis saem da contagem e da lista: eles não são
+        // participantes da reunião, e a contagem tem que bater com o que os
+        // próprios participantes veem.
+        const observando = todos.filter((p) => ehObservador(p.identity)).length;
+        const pessoas = todos.filter((p) => !ehObservador(p.identity));
         return {
           nome: sala.name,
           sid: sala.sid,
           participantes: pessoas.length,
+          observadores: observando,
           desde: new Date(Number(sala.creationTime) * 1000).toISOString(),
           pessoas: pessoas.map((p) => ({
             identity: p.identity,

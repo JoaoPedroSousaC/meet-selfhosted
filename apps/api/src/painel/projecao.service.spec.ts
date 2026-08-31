@@ -30,6 +30,7 @@ function evento(
 const ana = { identity: 'u-ana', name: 'Ana', sid: 'PA_ana' };
 const bruno = { identity: 'u-bruno', name: 'Bruno', sid: 'PA_bruno' };
 const visitante = { identity: 'guest:abc-123', name: 'Visitante', sid: 'PA_visitante' };
+const fiscal = { identity: 'observer:u-admin', name: 'Fiscal', sid: 'PA_fiscal' };
 
 async function limpar(): Promise<void> {
   await prisma.meetingSession.deleteMany({ where: { roomSid: SID } });
@@ -132,6 +133,22 @@ describe('ProjecaoService', () => {
     const p = await prisma.participation.findFirst({ where: { identity: ana.identity } });
     expect(p?.origin).toBe('MEMBER');
     expect(p?.userId).toBe(ana.identity);
+  });
+
+  it('ignora o observador invisível: não vira participação nem conta no pico', async () => {
+    // Se o hidden gerar webhook, o admin observador NÃO pode poluir a reunião:
+    // ele não é participante, é auditoria.
+    await projecao.aplicar(evento('room_started', 1000));
+    await projecao.aplicar(evento('participant_joined', 1010, ana));
+    await projecao.aplicar(evento('participant_joined', 1015, fiscal));
+
+    const s = await prisma.meetingSession.findUnique({
+      where: { roomSid: SID },
+      include: { participations: true },
+    });
+    expect(s?.participations).toHaveLength(1);
+    expect(s?.participations[0]?.identity).toBe(ana.identity);
+    expect(s?.peakParticipants).toBe(1);
   });
 
   it('é idempotente: o mesmo participant_joined duas vezes não duplica', async () => {

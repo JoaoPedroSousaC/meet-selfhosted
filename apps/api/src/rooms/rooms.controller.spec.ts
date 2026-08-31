@@ -8,6 +8,7 @@ import { RoomsService } from './rooms.service';
 import { UsersService } from '../users/users.service';
 import { LivekitService } from '../livekit/livekit.service';
 import { SESSION_COOKIE } from '../auth/session';
+import { LogService } from '../painel/log.service';
 
 const SEGREDO = 'segredo-de-teste-com-mais-de-32-caracteres';
 
@@ -31,6 +32,7 @@ describe('RoomsController', () => {
         { provide: RoomsService, useValue: rooms },
         { provide: UsersService, useValue: users },
         { provide: LivekitService, useValue: livekit },
+        { provide: LogService, useValue: { registrarObservacao: jest.fn() } },
       ],
     }).compile();
     app = moduleRef.createNestApplication();
@@ -108,6 +110,7 @@ describe('POST /rooms/:slug/token', () => {
         { provide: RoomsService, useValue: rooms },
         { provide: UsersService, useValue: users },
         { provide: LivekitService, useValue: livekit },
+        { provide: LogService, useValue: { registrarObservacao: jest.fn() } },
       ],
     }).compile();
     app = moduleRef.createNestApplication();
@@ -199,6 +202,7 @@ describe('POST /rooms/:slug/guest-token', () => {
         { provide: RoomsService, useValue: rooms },
         { provide: UsersService, useValue: users },
         { provide: LivekitService, useValue: livekit },
+        { provide: LogService, useValue: { registrarObservacao: jest.fn() } },
       ],
     }).compile();
     app = moduleRef.createNestApplication();
@@ -273,5 +277,87 @@ describe('POST /rooms/:slug/guest-token', () => {
       .send({ name: '   ' })
       .expect(400);
     expect(livekit.issueAccessToken).not.toHaveBeenCalled();
+  });
+});
+
+describe('POST /rooms/:slug/watch-token', () => {
+  let app: INestApplication;
+  let jwt: JwtService;
+  const rooms = { create: jest.fn(), listMine: jest.fn(), findBySlug: jest.fn() };
+  const users = { findSafeById: jest.fn() };
+  const livekit = { issueWatchToken: jest.fn(), wsUrl: 'ws://localhost:7880' };
+
+  beforeEach(async () => {
+    rooms.findBySlug.mockReset();
+    users.findSafeById.mockReset();
+    livekit.issueWatchToken.mockReset();
+    const moduleRef = await Test.createTestingModule({
+      imports: [JwtModule.register({ secret: SEGREDO })],
+      controllers: [RoomsController],
+      providers: [
+        { provide: RoomsService, useValue: rooms },
+        { provide: UsersService, useValue: users },
+        { provide: LivekitService, useValue: livekit },
+        { provide: LogService, useValue: { registrarObservacao: jest.fn() } },
+      ],
+    }).compile();
+    app = moduleRef.createNestApplication();
+    app.use(cookieParser());
+    await app.init();
+    jwt = moduleRef.get(JwtService);
+  });
+
+  afterEach(async () => {
+    await app.close();
+  });
+
+  function sessao(role: 'ADMIN' | 'USER'): string {
+    return `${SESSION_COOKIE}=${jwt.sign({ sub: 'u1', role })}`;
+  }
+
+  it('recusa sem sessão', async () => {
+    await request(app.getHttpServer()).post('/rooms/abc-defg-hij/watch-token').expect(401);
+  });
+
+  it('recusa um USER comum com 403', async () => {
+    // Observação silenciosa é privilégio de admin. Se um USER pudesse pedir
+    // este token, qualquer pessoa espionaria qualquer sala.
+    await request(app.getHttpServer())
+      .post('/rooms/abc-defg-hij/watch-token')
+      .set('Cookie', sessao('USER'))
+      .expect(403);
+    expect(livekit.issueWatchToken).not.toHaveBeenCalled();
+  });
+
+  it('emite o token de observação para ADMIN, com identity marcada', async () => {
+    rooms.findBySlug.mockResolvedValue({ id: 'r1', slug: 'abc-defg-hij', name: 'Daily' });
+    users.findSafeById.mockResolvedValue({
+      id: 'u1',
+      email: 'admin@mail.com',
+      name: 'Fiscal',
+      role: 'ADMIN',
+    });
+    livekit.issueWatchToken.mockResolvedValue('jwt-de-observador');
+
+    const res = await request(app.getHttpServer())
+      .post('/rooms/abc-defg-hij/watch-token')
+      .set('Cookie', sessao('ADMIN'))
+      .expect(200);
+
+    expect(res.body).toEqual({ token: 'jwt-de-observador', wsUrl: 'ws://localhost:7880' });
+    // A identity carrega o prefixo de observador com o id do admin embutido.
+    expect(livekit.issueWatchToken).toHaveBeenCalledWith({
+      identity: 'observer:u1',
+      name: 'Fiscal',
+      room: 'abc-defg-hij',
+    });
+  });
+
+  it('responde 404 para sala inexistente', async () => {
+    rooms.findBySlug.mockResolvedValue(null);
+    await request(app.getHttpServer())
+      .post('/rooms/aaa-bbbb-ccc/watch-token')
+      .set('Cookie', sessao('ADMIN'))
+      .expect(404);
   });
 });

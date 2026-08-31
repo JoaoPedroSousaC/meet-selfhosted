@@ -10,5 +10,6 @@ import { WebhookController } from './webhook.controller';
   imports: [AuthModule],
   controllers: [WebhookController, PainelController],
   providers: [LogService, ProjecaoService, PainelService],
+  exports: [LogService],
 })
 export class PainelModule {}

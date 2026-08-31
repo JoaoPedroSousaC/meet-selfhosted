@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { WebhookEvent } from 'livekit-server-sdk';
-import { ehConvidado } from '@meet/shared';
+import { ehConvidado, ehObservador } from '@meet/shared';
 import { PrismaService } from '../prisma/prisma.service';
 
 @Injectable()
@@ -11,6 +11,11 @@ export class ProjecaoService {
     const roomSid = evento.room?.sid;
     const roomName = evento.room?.name;
     if (!roomSid || !roomName) return;
+
+    // O observador invisível não é participante: se o hidden gerar webhook, o
+    // evento dele não alimenta as projeções. Sua auditoria é o RoomEvent
+    // observer_watch, registrado quando o token é emitido.
+    if (evento.participant && ehObservador(evento.participant.identity)) return;
 
     const quando = new Date(Number(evento.createdAt) * 1000);
 

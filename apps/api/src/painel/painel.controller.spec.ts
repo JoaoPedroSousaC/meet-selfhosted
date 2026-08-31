@@ -61,6 +61,7 @@ describe('PainelController', () => {
         nome: 'abc-defg-hij',
         sid: 'RM_1',
         participantes: 2,
+        observadores: 1,
         desde: '2026-08-30T12:00:00.000Z',
         pessoas: [
           {

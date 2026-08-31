@@ -10,12 +10,15 @@ import {
   UnauthorizedException,
   UseGuards,
 } from '@nestjs/common';
-import { identityDeConvidado } from '@meet/shared';
+import { identityDeConvidado, identityDeObservador } from '@meet/shared';
 import { CurrentUser } from '../auth/current-user.decorator';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { Roles } from '../auth/roles.decorator';
+import { RolesGuard } from '../auth/roles.guard';
 import type { JwtPayload } from '../auth/session';
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
 import { LivekitService } from '../livekit/livekit.service';
+import { LogService } from '../painel/log.service';
 import { UsersService } from '../users/users.service';
 import { createRoomSchema, type CreateRoomDto } from './dto/create-room.dto';
 import { guestTokenSchema, type GuestTokenDto } from './dto/guest-token.dto';
@@ -27,6 +30,7 @@ export class RoomsController {
     private readonly rooms: RoomsService,
     private readonly users: UsersService,
     private readonly livekit: LivekitService,
+    private readonly log: LogService,
   ) {}
 
   @Post()
@@ -69,6 +73,39 @@ export class RoomsController {
     await this.livekit.createRoom(sala.slug, MAX_PARTICIPANTS);
     const token = await this.livekit.issueAccessToken({
       identity: user.id,
+      name: user.name,
+      room: sala.slug,
+    });
+    return { token, wsUrl: this.livekit.wsUrl };
+  }
+
+  /**
+   * Entrar para observar em silêncio — só ADMIN. A pessoa fica invisível aos
+   * participantes, recebe áudio e vídeo, e não publica nada. A identity leva
+   * o prefixo de observador para o log registrar quem observou.
+   */
+  @Post(':slug/watch-token')
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('ADMIN')
+  @HttpCode(HttpStatus.OK)
+  async watchToken(
+    @CurrentUser() atual: JwtPayload,
+    @Param('slug') slug: string,
+  ): Promise<{ token: string; wsUrl: string }> {
+    const sala = await this.rooms.findBySlug(slug);
+    if (!sala) {
+      throw new NotFoundException('Sala não encontrada');
+    }
+    const user = await this.users.findSafeById(atual.sub);
+    if (!user) {
+      throw new UnauthorizedException('Sessão inválida');
+    }
+    // Registra a observação antes de entregar o token: o rastro de quem
+    // observou o quê existe mesmo que o admin nunca chegue a conectar.
+    await this.log.registrarObservacao(sala.slug, user.id, user.name);
+
+    const token = await this.livekit.issueWatchToken({
+      identity: identityDeObservador(user.id),
       name: user.name,
       room: sala.slug,
     });
