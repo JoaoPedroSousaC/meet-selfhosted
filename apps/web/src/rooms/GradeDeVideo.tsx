@@ -59,7 +59,10 @@ function Tile({
     <div
       // O anel azul enquanto fala é o mesmo sinal do Meet: dá para saber quem
       // está com a palavra sem ler nome nenhum.
-      className={`group relative overflow-hidden rounded-lg bg-[#3c4043] transition ${
+      // h-full: sem altura definida o vídeo assume o tamanho intrínseco do
+      // stream e estoura o contêiner — na grade o próprio grid segurava, mas
+      // sozinho na sala ele cobria a barra de controles.
+      className={`group relative h-full min-h-0 overflow-hidden rounded-lg bg-[#3c4043] transition ${
         falando ? 'ring-2 ring-[#8ab4f8]' : ''
       }`}
       data-testid="tile-participante"

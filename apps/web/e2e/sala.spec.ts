@@ -104,6 +104,17 @@ test('sozinho na sala você vê a própria câmera', async ({ browser }) => {
     )
     .toBeGreaterThan(0);
 
+  // O vídeo não pode passar por cima da barra de controles: sem altura
+  // definida, ele assume o tamanho intrínseco do stream e cobre os botões.
+  const tile = await pagina.getByTestId('tile-participante').boundingBox();
+  const barra = await pagina.getByRole('contentinfo').boundingBox();
+  expect(tile).not.toBeNull();
+  expect(barra).not.toBeNull();
+  expect((tile?.y ?? 0) + (tile?.height ?? 0)).toBeLessThanOrEqual(barra?.y ?? 0);
+
+  await expect(pagina.getByRole('button', { name: 'Desligar microfone' })).toBeVisible();
+  await expect(pagina.getByRole('button', { name: 'Desligar câmera' })).toBeVisible();
+
   await contexto.close();
 });
 

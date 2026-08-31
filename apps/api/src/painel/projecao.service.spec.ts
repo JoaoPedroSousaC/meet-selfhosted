@@ -72,6 +72,17 @@ describe('ProjecaoService', () => {
     expect(s?.peakParticipants).toBe(2);
   });
 
+  it('conta o pico mesmo com as duas entradas processadas fora de ordem', async () => {
+    // O caso que quebrava: cada entrada, sozinha, só enxerga quem já estava
+    // gravado. Processadas ao contrário, nenhuma das duas via a outra.
+    await projecao.aplicar(evento('room_started', 1000));
+    await projecao.aplicar(evento('participant_joined', 1020, bruno));
+    await projecao.aplicar(evento('participant_joined', 1010, ana));
+
+    const s = await prisma.meetingSession.findUnique({ where: { roomSid: SID } });
+    expect(s?.peakParticipants).toBe(2);
+  });
+
   it('conta o pico pelo instante do evento, não pelo do processamento', async () => {
     // Cenário real: os dois estiveram juntos, mas a entrada do segundo chega
     // para processamento depois da saída do primeiro.
