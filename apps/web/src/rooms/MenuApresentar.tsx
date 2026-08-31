@@ -54,9 +54,12 @@ export function MenuApresentar({ compartilhando, onApresentar, onParar }: Props)
         type="button"
         aria-label="Parar de apresentar"
         onClick={onParar}
-        className="flex h-12 w-12 items-center justify-center rounded-full bg-[#8ab4f8] text-[#202124] transition hover:bg-[#aecbfa] focus-visible:ring-2 focus-visible:ring-white focus-visible:outline-none"
+        // Vermelho e ícone cortado: enquanto apresenta, este botão só faz uma
+        // coisa, e ela é interromper. Repetir o ícone de compartilhar deixaria
+        // ambíguo se ele começa ou para.
+        className="flex h-12 w-12 items-center justify-center rounded-full bg-[#ea4335] text-white transition hover:bg-[#f28b82] focus-visible:ring-2 focus-visible:ring-white focus-visible:outline-none"
       >
-        <IconeTela />
+        <IconeTelaCortada />
       </button>
     );
   }
@@ -115,6 +118,17 @@ export function MenuApresentar({ compartilhando, onApresentar, onParar }: Props)
         </div>
       )}
     </div>
+  );
+}
+
+function IconeTelaCortada(): JSX.Element {
+  return (
+    <svg viewBox="0 0 24 24" className="h-5 w-5" aria-hidden="true">
+      <path
+        d="M2.3 1L1 2.3l2 2V16a2 2 0 002 2h5v2h6v-2h1.7l3 3 1.3-1.3L2.3 1zM5 16V6.3L14.7 16H5zm16-1.3V6a2 2 0 00-2-2H7.8l2 2H19v7.2l2 1.5z"
+        fill="currentColor"
+      />
+    </svg>
   );
 }
 

@@ -20,7 +20,13 @@ const tracks: Ref[] = [];
 
 vi.mock('./IndicadorDeConexao', () => ({ IndicadorDeConexao: () => null }));
 
-const localMock = { identity: 'eu', name: 'Eu', isMicrophoneEnabled: true };
+const setScreenShareEnabled = vi.fn();
+const localMock = {
+  identity: 'eu',
+  name: 'Eu',
+  isMicrophoneEnabled: true,
+  setScreenShareEnabled,
+};
 
 vi.mock('@livekit/components-react', () => ({
   useTracks: () => tracks,
@@ -42,6 +48,13 @@ function camera(identity: string, name: string, extras: Partial<Ref['participant
 function propria(name = 'Eu'): Ref {
   return camera('eu', name, { isLocal: true });
 }
+function telaPropria(): Ref {
+  return {
+    participant: { identity: 'eu', name: 'Eu', isLocal: true, isMicrophoneEnabled: true },
+    source: Track.Source.ScreenShare,
+    publication: {},
+  };
+}
 function tela(identity: string, name: string): Ref {
   return {
     participant: { identity, name, isLocal: false, isMicrophoneEnabled: true },
@@ -55,6 +68,7 @@ function placeholder(identity: string, name: string): Ref {
 
 beforeEach(() => {
   tracks.length = 0;
+  setScreenShareEnabled.mockReset();
 });
 
 describe('GradeDeVideo', () => {
@@ -135,6 +149,34 @@ describe('GradeDeVideo', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Fixar Ana' }));
     expect(onFixar).toHaveBeenCalledWith('u1');
+  });
+
+  it('não devolve a sua própria tela para você', async () => {
+    // Renderizar o próprio compartilhamento gera o espelho infinito: a tela
+    // mostra a tela mostrando a tela.
+    tracks.push(propria(), camera('u1', 'Ana'), telaPropria());
+    render(<GradeDeVideo layout="automatico" fixado={null} onFixar={vi.fn()} />);
+
+    const palco = screen.getByTestId('palco');
+    expect(palco.querySelector('video')).toBeNull();
+    expect(screen.getByText('Você está apresentando')).toBeInTheDocument();
+  });
+
+  it('oferece parar de apresentar no lugar da própria tela', async () => {
+    tracks.push(propria(), camera('u1', 'Ana'), telaPropria());
+    render(<GradeDeVideo layout="automatico" fixado={null} onFixar={vi.fn()} />);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Parar de apresentar' }));
+    expect(setScreenShareEnabled).toHaveBeenCalledWith(false);
+  });
+
+  it('mostra normalmente a tela de outra pessoa', () => {
+    tracks.push(propria(), tela('u2', 'Bruno'));
+    render(<GradeDeVideo layout="automatico" fixado={null} onFixar={vi.fn()} />);
+
+    const palco = screen.getByTestId('palco');
+    expect(palco.querySelector('video')).toHaveAttribute('data-source', 'screen_share');
+    expect(screen.queryByText('Você está apresentando')).not.toBeInTheDocument();
   });
 
   it('descarta placeholders de quem não publicou nada', () => {

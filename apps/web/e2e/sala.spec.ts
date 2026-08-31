@@ -203,6 +203,16 @@ test('a tela compartilhada vira palco para o outro', async ({ browser, request }
 
   await expect(paginaB.getByTestId('palco')).toBeVisible({ timeout: 30_000 });
   await expect(paginaB.getByText(/está compartilhando a tela/)).toBeVisible();
+  // Quem recebe vê o vídeo de verdade.
+  expect(await paginaB.locator('[data-testid="palco"] video').count()).toBe(1);
+
+  // Quem apresenta NÃO vê a própria tela de volta: isso seria o espelho
+  // infinito. Vê o aviso e o botão de parar.
+  await expect(paginaA.getByText('Você está apresentando')).toBeVisible();
+  expect(await paginaA.locator('[data-testid="palco"] video').count()).toBe(0);
+
+  await paginaA.getByRole('button', { name: 'Parar de apresentar' }).first().click();
+  await expect(paginaB.getByTestId('palco')).toHaveCount(0, { timeout: 20_000 });
 
   for (const c of contextos) await c.close();
 });
