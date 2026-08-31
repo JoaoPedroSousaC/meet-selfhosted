@@ -21,10 +21,14 @@ services:
   livekit:
     image: livekit/livekit-server:latest
     restart: unless-stopped
-    command: --config /etc/livekit.yaml
+    command: --config /etc/livekit.yaml --node-ip 127.0.0.1
+    # --node-ip 127.0.0.1: em dev todos os clientes sao navegadores no host e
+    # alcancam o container pelas portas mapeadas. Sem isto o LiveKit anuncia o
+    # IP interno do docker (inalcancavel) ou o publico via hairpin NAT, e o
+    # ICE de um 3o par — como o observador invisivel — nao fecha.
     ports:
       - "7880:7880"
-      - "7882:7882/udp"
+      - "7882-7892:7882-7892/udp"
     volumes:
       - ./livekit.yaml:/etc/livekit.yaml:ro
 

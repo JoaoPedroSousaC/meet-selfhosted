@@ -51,3 +51,13 @@ export async function pedirTokenDeConvidado(slug: string, name: string): Promise
   if (!res.ok) return erro(res);
   return (await res.json()) as ConexaoSala;
 }
+
+/** Observação silenciosa — só ADMIN. Entra invisível, recebendo áudio e vídeo. */
+export async function pedirTokenDeObservacao(slug: string): Promise<ConexaoSala> {
+  const res = await fetch(`/api/rooms/${slug}/watch-token`, {
+    method: 'POST',
+    credentials: 'include',
+  });
+  if (!res.ok) return erro(res);
+  return (await res.json()) as ConexaoSala;
+}

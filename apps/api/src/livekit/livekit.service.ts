@@ -93,4 +93,33 @@ export class LivekitService {
       return false;
     }
   }
+
+  /**
+   * Token de observação silenciosa, só para admin.
+   *
+   * `hidden` faz o LiveKit não anunciar a presença desta pessoa aos demais e
+   * não publicar nada dela — a invisibilidade é garantida pelo servidor, não
+   * pela UI. `canPublish` e `canPublishData` false: não fala, não liga câmera,
+   * não manda mensagem no chat. Só `canSubscribe`: recebe áudio e vídeo.
+   */
+  async issueWatchToken(opcoes: {
+    identity: string;
+    name: string;
+    room: string;
+  }): Promise<string> {
+    const at = new AccessToken(this.apiKey, this.apiSecret, {
+      identity: opcoes.identity,
+      name: opcoes.name,
+      ttl: '2h',
+    });
+    at.addGrant({
+      room: opcoes.room,
+      roomJoin: true,
+      canSubscribe: true,
+      canPublish: false,
+      canPublishData: false,
+      hidden: true,
+    });
+    return at.toJwt();
+  }
 }

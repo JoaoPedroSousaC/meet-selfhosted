@@ -24,6 +24,7 @@ type Claims = {
     roomCreate?: boolean;
     roomAdmin?: boolean;
     canUpdateOwnMetadata?: boolean;
+    hidden?: boolean;
   };
 };
 
@@ -63,5 +64,27 @@ describe('LivekitService.issueAccessToken', () => {
 
   it('expõe a wsUrl que o navegador deve usar, não a http', () => {
     expect(service().wsUrl).toBe('ws://localhost:7880');
+  });
+});
+
+describe('LivekitService.issueWatchToken', () => {
+  it('assina um token invisível, sem publicar, só assinando', async () => {
+    const token = await service().issueWatchToken({
+      identity: 'observer:u1',
+      name: 'Fiscal',
+      room: 'abc-defg-hij',
+    });
+    const claims = decodeJwt(token) as Claims;
+    const video = claims.video ?? {};
+
+    expect(video.room).toBe('abc-defg-hij');
+    expect(video.roomJoin).toBe(true);
+    // Recebe áudio e vídeo...
+    expect(video.canSubscribe).toBe(true);
+    // ...mas não publica nada: sem câmera, sem microfone, sem chat.
+    expect(video.canPublish).toBe(false);
+    expect(video.canPublishData).toBe(false);
+    // E é invisível: o LiveKit não anuncia sua presença aos participantes.
+    expect(video.hidden).toBe(true);
   });
 });

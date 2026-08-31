@@ -1,4 +1,5 @@
 import { useEffect, useState, type JSX } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   buscarHistorico,
   buscarSalasAtivas,
@@ -110,15 +111,35 @@ function LinhaDoHistorico({ p }: { p: ParticipacaoNoHistorico }): JSX.Element {
   );
 }
 
-function CardDaSala({ sala }: { sala: SalaAoVivo }): JSX.Element {
+function CardDaSala({
+  sala,
+  onObservar,
+}: {
+  sala: SalaAoVivo;
+  onObservar: (slug: string) => void;
+}): JSX.Element {
   return (
     <article className="rounded border border-slate-200 p-4">
-      <header className="mb-2 flex items-baseline justify-between">
+      <header className="mb-2 flex items-baseline justify-between gap-3">
         <h3 className="font-medium text-slate-900">{sala.nome}</h3>
-        <span className="flex gap-2 text-sm text-slate-500">
-          <span>{`${sala.participantes} ${sala.participantes === 1 ? 'pessoa' : 'pessoas'}`}</span>
-          <span>desde {hora(sala.desde)}</span>
-        </span>
+        <div className="flex items-center gap-3">
+          <span className="flex gap-2 text-sm text-slate-500">
+            <span>{`${sala.participantes} ${sala.participantes === 1 ? 'pessoa' : 'pessoas'}`}</span>
+            {sala.observadores > 0 && (
+              <span className="text-amber-700" title="admins observando em silêncio">
+                {`👁 ${sala.observadores}`}
+              </span>
+            )}
+            <span>desde {hora(sala.desde)}</span>
+          </span>
+          <button
+            type="button"
+            onClick={() => onObservar(sala.nome)}
+            className="shrink-0 rounded-full bg-slate-900 px-3 py-1 text-xs font-medium text-white transition hover:bg-slate-700 focus-visible:ring-2 focus-visible:ring-slate-900 focus-visible:outline-none"
+          >
+            Assistir em silêncio
+          </button>
+        </div>
       </header>
       <ul className="divide-y divide-slate-100">
         {sala.pessoas.map((p) => (
@@ -150,6 +171,7 @@ function CardDoHistorico({ reuniao }: { reuniao: ReuniaoNoHistorico }): JSX.Elem
 }
 
 export function PainelPage(): JSX.Element {
+  const navigate = useNavigate();
   const [salas, setSalas] = useState<SalaAoVivo[]>([]);
   const [historico, setHistorico] = useState<ReuniaoNoHistorico[]>([]);
   const [erro, setErro] = useState<string | null>(null);
@@ -195,7 +217,9 @@ export function PainelPage(): JSX.Element {
         {salas.length === 0 ? (
           <p className="text-slate-500">Nenhuma reunião em andamento.</p>
         ) : (
-          salas.map((s) => <CardDaSala key={s.sid} sala={s} />)
+          salas.map((s) => (
+            <CardDaSala key={s.sid} sala={s} onObservar={(slug) => navigate(`/observar/${slug}`)} />
+          ))
         )}
       </section>
 

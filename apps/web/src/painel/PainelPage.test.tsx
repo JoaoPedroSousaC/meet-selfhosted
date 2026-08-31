@@ -1,4 +1,5 @@
 import { render, screen } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { PainelPage } from './PainelPage';
 
@@ -22,6 +23,7 @@ const salaCheia = [
     nome: 'abc-defg-hij',
     sid: 'RM_1',
     participantes: 2,
+    observadores: 0,
     desde: '2026-08-30T12:00:00.000Z',
     pessoas: [
       { identity: 'u1', nome: 'Ana', convidado: false, camera: true, microfone: true, tela: false },
@@ -40,14 +42,14 @@ const salaCheia = [
 describe('PainelPage', () => {
   it('mostra a sala ativa com a contagem de pessoas', async () => {
     mockFetch(salaCheia, []);
-    render(<PainelPage />);
+    render(<MemoryRouter><PainelPage /></MemoryRouter>);
     expect(await screen.findByText('abc-defg-hij')).toBeInTheDocument();
     expect(screen.getByText('2 pessoas')).toBeInTheDocument();
   });
 
   it('mostra o status de cada pessoa', async () => {
     mockFetch(salaCheia, []);
-    render(<PainelPage />);
+    render(<MemoryRouter><PainelPage /></MemoryRouter>);
     expect(await screen.findByText('Ana')).toBeInTheDocument();
     expect(screen.getByLabelText('Ana: câmera ligada')).toBeInTheDocument();
     expect(screen.getByLabelText('Visitante: microfone mudo')).toBeInTheDocument();
@@ -58,13 +60,13 @@ describe('PainelPage', () => {
     // Sem isto o painel afirmaria que "Visitante" esteve na reunião, quando o
     // que se sabe é que alguém digitou "Visitante".
     mockFetch(salaCheia, []);
-    render(<PainelPage />);
+    render(<MemoryRouter><PainelPage /></MemoryRouter>);
     expect(await screen.findByTitle(/nome não verificado/i)).toBeInTheDocument();
   });
 
   it('avisa quando não há reunião em andamento', async () => {
     mockFetch([], []);
-    render(<PainelPage />);
+    render(<MemoryRouter><PainelPage /></MemoryRouter>);
     expect(await screen.findByText(/Nenhuma reunião em andamento/)).toBeInTheDocument();
   });
 
@@ -93,7 +95,7 @@ describe('PainelPage', () => {
         },
       ],
     );
-    render(<PainelPage />);
+    render(<MemoryRouter><PainelPage /></MemoryRouter>);
     expect(await screen.findByText('pico de 3')).toBeInTheDocument();
     // Duas vezes: o total da reunião e a permanência da Ana.
     expect(screen.getAllByText('68 min')).toHaveLength(2);
@@ -126,7 +128,7 @@ describe('PainelPage', () => {
         },
       ],
     );
-    render(<PainelPage />);
+    render(<MemoryRouter><PainelPage /></MemoryRouter>);
     expect(await screen.findByTitle(/saída inferida/i)).toBeInTheDocument();
   });
 });
