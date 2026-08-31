@@ -73,7 +73,15 @@ export function RoomPage(): JSX.Element {
   }
 
   if (!connection || !devices) {
-    return <PreJoin roomName={slug} onJoin={(d) => void join(d)} />;
+    // displayName: com a câmera desligada a prévia mostra as iniciais, do
+    // mesmo jeito que o mosaico mostra quem entra sem vídeo.
+    return (
+      <PreJoin
+        roomName={slug}
+        displayName={user?.name ?? guestName ?? ''}
+        onJoin={(d) => void join(d)}
+      />
+    );
   }
 
   return (
