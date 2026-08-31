@@ -15,6 +15,7 @@ vi.mock('@livekit/components-react', () => ({
   ),
   RoomAudioRenderer: () => null,
   useTracks: () => [],
+  useIsSpeaking: () => false,
   isTrackReference: () => true,
   useParticipants: () => [],
   useConnectionQualityIndicator: () => ({ quality: 'excellent' }),

@@ -1,7 +1,14 @@
 import type { JSX } from 'react';
 import { Track } from 'livekit-client';
-import { isTrackReference, useTracks, VideoTrack } from '@livekit/components-react';
+import {
+  isTrackReference,
+  useIsSpeaking,
+  useLocalParticipant,
+  useTracks,
+  VideoTrack,
+} from '@livekit/components-react';
 import { IndicadorDeConexao } from './IndicadorDeConexao';
+import { IndicadorDeFala } from './IndicadorDeFala';
 import { IconeAlfinete } from './PainelDePessoas';
 import type { Layout } from './layout';
 
@@ -46,10 +53,15 @@ function Tile({
 }): JSX.Element {
   const nome = nomeDe(trackRef);
   const mudo = trackRef.participant.isMicrophoneEnabled === false;
+  const falando = useIsSpeaking(trackRef.participant);
 
   return (
     <div
-      className="group relative overflow-hidden rounded-lg bg-[#3c4043]"
+      // O anel azul enquanto fala é o mesmo sinal do Meet: dá para saber quem
+      // está com a palavra sem ler nome nenhum.
+      className={`group relative overflow-hidden rounded-lg bg-[#3c4043] transition ${
+        falando ? 'ring-2 ring-[#8ab4f8]' : ''
+      }`}
       data-testid="tile-participante"
     >
       <VideoTrack trackRef={trackRef} className="h-full w-full object-cover" />
@@ -68,7 +80,7 @@ function Tile({
       </button>
 
       <span className="absolute bottom-2 left-3 flex items-center gap-1.5 text-sm text-white drop-shadow">
-        {mudo && <IconeMudo />}
+        {mudo ? <IconeMudo /> : <IndicadorDeFala participant={trackRef.participant} nome={nome} />}
         {nome}
         <IndicadorDeConexao participant={trackRef.participant} nome={nome} />
       </span>
@@ -91,6 +103,7 @@ export function GradeDeVideo({ layout, fixado, onFixar }: Props): JSX.Element {
   const tracks = useTracks([Track.Source.Camera, Track.Source.ScreenShare], {
     onlySubscribed: false,
   });
+  const { localParticipant } = useLocalParticipant();
 
   // Descartar placeholders: só referências com track publicada são renderizáveis.
   const publicadas = tracks.filter(isTrackReference);
@@ -109,14 +122,32 @@ export function GradeDeVideo({ layout, fixado, onFixar }: Props): JSX.Element {
   const emDestaque = cameraFixada ?? (layout === 'mosaico' ? undefined : tela);
   const usarPalco = emDestaque !== undefined;
 
+  // Sozinho, a própria câmera é o conteúdo — e não uma miniatura no canto de
+  // uma tela vazia. É assim que se confere o próprio enquadramento enquanto
+  // espera alguém entrar.
   if (!tela && dosOutros.length === 0 && !cameraFixada) {
+    const nomeLocal = localParticipant.name || localParticipant.identity || '·';
+
     return (
-      <div className="relative flex min-h-0 flex-1 flex-col items-center justify-center gap-3 p-3 text-center">
-        <div className="flex h-20 w-20 items-center justify-center rounded-full bg-[#3c4043] text-2xl text-[#e8eaed]">
-          {propria ? iniciais(nomeDe(propria)) : '·'}
+      <div className="relative flex min-h-0 flex-1 flex-col p-3">
+        <div className="relative min-h-0 flex-1">
+          {propria ? (
+            <Tile trackRef={propria} fixado={false} onFixar={onFixar} />
+          ) : (
+            <div className="flex h-full w-full flex-col items-center justify-center gap-3 rounded-lg bg-[#3c4043]">
+              <div className="flex h-20 w-20 items-center justify-center rounded-full bg-[#5f6368] text-2xl text-[#e8eaed]">
+                {iniciais(nomeLocal)}
+              </div>
+              <p className="text-sm text-[#9aa0a6]">Sua câmera está desligada</p>
+            </div>
+          )}
+
+          <div className="pointer-events-none absolute inset-x-0 top-3 flex justify-center">
+            <p className="rounded-full bg-black/60 px-4 py-1.5 text-sm text-[#e8eaed]">
+              Você é a única pessoa aqui — compartilhe o código da sala
+            </p>
+          </div>
         </div>
-        <p className="text-[#9aa0a6]">Você é a única pessoa aqui</p>
-        <p className="text-sm text-[#5f6368]">Compartilhe o código da sala para alguém entrar</p>
       </div>
     );
   }

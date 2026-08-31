@@ -17,6 +17,10 @@ vi.mock('@livekit/components-react', () => ({
   useParticipants: () => pessoas,
 }));
 
+vi.mock('./IndicadorDeFala', () => ({
+  IndicadorDeFala: ({ nome }: { nome: string }) => <span>{`${nome} falando`}</span>,
+}));
+
 vi.mock('./IndicadorDeConexao', () => ({
   IndicadorDeConexao: ({ nome }: { nome: string }) => <span>{`conexão de ${nome}`}</span>,
 }));
@@ -67,6 +71,18 @@ describe('PainelDePessoas', () => {
     pessoas.push(pessoa('u1', 'Ana'));
     renderizar();
     expect(screen.getByText('conexão de Ana')).toBeInTheDocument();
+  });
+
+  it('mostra quem está falando', () => {
+    pessoas.push(pessoa('u1', 'Ana'));
+    renderizar();
+    expect(screen.getByText('Ana falando')).toBeInTheDocument();
+  });
+
+  it('não mostra indicador de fala para quem está mudo', () => {
+    pessoas.push(pessoa('u1', 'Ana', { isMicrophoneEnabled: false }));
+    renderizar();
+    expect(screen.queryByText('Ana falando')).not.toBeInTheDocument();
   });
 
   it('sinaliza microfone mudo', () => {

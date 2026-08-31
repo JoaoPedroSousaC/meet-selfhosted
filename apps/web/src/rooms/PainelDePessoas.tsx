@@ -1,6 +1,7 @@
 import type { JSX } from 'react';
 import { useParticipants } from '@livekit/components-react';
 import { IndicadorDeConexao } from './IndicadorDeConexao';
+import { IndicadorDeFala } from './IndicadorDeFala';
 
 type Props = {
   aberto: boolean;
@@ -55,6 +56,8 @@ export function PainelDePessoas({ aberto, onFechar, fixado, onFixar }: Props): J
                 <span className="block truncate text-sm text-slate-800">{nome}</span>
                 {p.isLocal && <span className="text-xs text-slate-500">você</span>}
               </span>
+
+              {p.isMicrophoneEnabled && <IndicadorDeFala participant={p} nome={nome} />}
 
               <IndicadorDeConexao participant={p} nome={nome} sempre />
 
