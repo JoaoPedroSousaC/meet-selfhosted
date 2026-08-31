@@ -87,6 +87,8 @@ describe('BarraDeControles', () => {
       systemAudio: 'exclude',
       // Tela mostra texto: nitidez importa mais que fluidez.
       contentHint: 'detail',
+      // A própria aba sai do seletor do navegador.
+      selfBrowserSurface: 'exclude',
     });
   });
 

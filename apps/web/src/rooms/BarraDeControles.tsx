@@ -73,6 +73,10 @@ export function BarraDeControles({
       systemAudio: comAudio ? 'include' : 'exclude',
       // Tela e janela costumam mostrar texto: priorizar nitidez sobre fluidez.
       contentHint: superficie === 'browser' ? 'motion' : 'detail',
+      // Tira a própria aba do seletor: compartilhá-la seria escolher o espelho
+      // infinito de propósito. Compartilhar o monitor inteiro ainda inclui o
+      // app — para esse caso, o palco mostra o aviso no lugar do vídeo.
+      selfBrowserSurface: 'exclude',
     });
   }
 

@@ -171,10 +171,31 @@ export function GradeDeVideo({ layout, fixado, onFixar }: Props): JSX.Element {
             <p className="mb-1.5 text-xs text-[#9aa0a6]">
               {cameraFixada
                 ? `${nomeDe(cameraFixada)} está fixado na sua tela`
-                : `${nomeDe(emDestaque)} está compartilhando a tela`}
+                : emDestaque.participant.isLocal
+                  ? 'Você está compartilhando a tela'
+                  : `${nomeDe(emDestaque)} está compartilhando a tela`}
             </p>
             <div className="min-h-0 flex-1 overflow-hidden rounded-lg bg-black">
-              <VideoTrack trackRef={emDestaque} className="h-full w-full object-contain" />
+              {emDestaque.source === Track.Source.ScreenShare &&
+              emDestaque.participant.isLocal ? (
+                // A própria tela não volta para você: renderizá-la produz o
+                // espelho infinito — a tela mostrando a tela mostrando a tela.
+                <div className="flex h-full w-full flex-col items-center justify-center gap-4 bg-[#3c4043]">
+                  <p className="text-lg text-[#e8eaed]">Você está apresentando</p>
+                  <p className="max-w-sm px-6 text-center text-sm text-[#9aa0a6]">
+                    As outras pessoas estão vendo o que você compartilhou.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => void localParticipant.setScreenShareEnabled(false)}
+                    className="rounded-full bg-[#ea4335] px-6 py-2.5 text-sm font-medium text-white transition hover:bg-[#f28b82] focus-visible:ring-2 focus-visible:ring-white focus-visible:outline-none"
+                  >
+                    Parar de apresentar
+                  </button>
+                </div>
+              ) : (
+                <VideoTrack trackRef={emDestaque} className="h-full w-full object-contain" />
+              )}
             </div>
           </section>
 
