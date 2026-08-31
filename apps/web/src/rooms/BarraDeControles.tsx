@@ -1,5 +1,6 @@
 import type { JSX, ReactNode } from 'react';
 import { useLocalParticipant, useRoomContext } from '@livekit/components-react';
+import { ScreenSharePresets } from 'livekit-client';
 import { MenuApresentar, type PedidoDeApresentacao } from './MenuApresentar';
 import { SeletorDeDispositivo } from './SeletorDeDispositivo';
 import { SeletorDeLayout } from './SeletorDeLayout';
@@ -69,6 +70,10 @@ export function BarraDeControles({
       // displaySurface é uma dica: abre o diálogo do navegador já na aba certa,
       // mas a escolha final continua sendo de quem compartilha.
       video: { displaySurface: superficie },
+      // Declarado em vez de herdado: o padrão do navegador é 1080, mas em
+      // Safari não é, e depender de padrão que varia dá resultado diferente
+      // por navegador sem aviso.
+      resolution: ScreenSharePresets.h1080fps15.resolution,
       audio: comAudio,
       systemAudio: comAudio ? 'include' : 'exclude',
       // Tela e janela costumam mostrar texto: priorizar nitidez sobre fluidez.

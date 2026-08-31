@@ -37,8 +37,12 @@ export function montarOpcoesDaSala(dispositivos: DispositivosEscolhidos): RoomOp
       // delas em vez de travar tentando puxar 720p.
       videoSimulcastLayers: [VideoPresets.h180, VideoPresets.h360],
       simulcast: true,
-      // Apresentação é texto parado: 1080p a 15 quadros lê melhor que 720p a 30.
+      // Apresentação é texto parado: 1080p a 15 quadros (2,5 Mbps) lê melhor
+      // que 720p a 30 — nitidez importa mais que fluidez para ler código.
       screenShareEncoding: ScreenSharePresets.h1080fps15.encoding,
+      // Camada de queda da apresentação. Sem ela, quem está com a rede ruim
+      // simplesmente não recebe a tela em vez de recebê-la menor.
+      screenShareSimulcastLayers: [ScreenSharePresets.h360fps15],
       // dtx: não gasta banda no silêncio. red: manda pacote redundante, que é
       // o que segura a voz inteligível quando a rede começa a perder pacote.
       dtx: true,
