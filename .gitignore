@@ -19,4 +19,7 @@ coverage/
 infra/caddy_data/
 infra/postgres_data/
 
+# Certificado TLS de produção: a chave privada nunca entra no repositório.
+infra/certs/
+
 docs/superpowers/

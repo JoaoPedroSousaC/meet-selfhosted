@@ -122,8 +122,9 @@ e logout, senhas com Argon2id, sessão em cookie `httpOnly` e guards de
 autenticação e papel. Tela de login no web.
 
 **Próxima — Fatia 6: endurecimento.** Compose de produção e documentação de
-deploy estão feitos (nginx + TLS via certbot); faltam TURN e o teste de carga a
-20 participantes.
+deploy estão feitos: nginx na frente terminando o TLS, com o domínio inteiro
+governado por uma variável (`DOMAIN`) e o certificado montado por volume. Faltam
+TURN e o teste de carga a 20 participantes.
 
 ### Conta padrão
 
@@ -167,32 +168,92 @@ docker compose -f infra/docker-compose.yml exec postgres psql -U meet -d meet \
 
 ## Deploy em produção (Docker + nginx)
 
-Tudo roda em containers: nginx (serve o web e faz proxy), a API, o PostgreSQL e
-o LiveKit. Você sobe com um comando.
+Tudo roda em containers: nginx (termina o TLS, serve o web e faz proxy), a API,
+o PostgreSQL e o LiveKit. **O domínio é assunto exclusivo do nginx** — você
+define `DOMAIN` no `infra/.env` e mais nada precisa saber o nome.
 
-### 1. Pré-requisitos na VPS
+Este roteiro assume o cenário de **rede doméstica com DDNS**: um nome do No-IP
+apontando para o IP da sua casa, e o certificado emitido pelo próprio No-IP.
 
-- Docker e Docker Compose instalados.
-- **IP público** e um **domínio** apontando para ele (registro A) — ex.:
-  `meet.seu-dominio.com`.
-- **Firewall** liberando:
-  - `80` e `443` TCP (nginx / HTTPS)
-  - `50000-50019` UDP (mídia WebRTC — vai direto do navegador para a VPS)
-  - `7881` TCP (fallback ICE/TCP)
+### 1. O que precisa estar pronto na rede
 
-### 2. Configurar os segredos
+- Docker e Docker Compose na máquina que vai servir.
+- **IP local fixo** para essa máquina (reserva de DHCP no roteador). Se ele
+  mudar, o encaminhamento de portas passa a apontar para o vazio.
+- **Cliente de DDNS atualizando** o host do No-IP — o embutido do roteador ou o
+  `noip-duc` rodando na máquina.
+- **Encaminhamento de portas** no roteador, todas para o IP local da máquina:
+
+| Porta | Protocolo | Quem atende | Por quê |
+|---|---|---|---|
+| 80 | TCP | nginx | redirect para HTTPS |
+| 443 | TCP | nginx | a aplicação inteira |
+| 50000-50019 | UDP | LiveKit | **mídia WebRTC — não passa pelo nginx** |
+| 7881 | TCP | LiveKit | fallback ICE/TCP em redes que bloqueiam UDP |
+
+A faixa UDP é a que costuma ser esquecida. Sem ela a sala abre, o chat funciona
+e ninguém se vê nem se ouve: a sinalização vai pelo proxy, o vídeo não.
+
+Para saber se as portas realmente chegam — **de fora da sua rede**, pelo 4G do
+celular, nunca de dentro:
+
+```bash
+curl -sS -o /dev/null -w '%{http_code}\n' http://seu-host.ddns.net
+```
+
+Se não responder, é provável que o provedor bloqueie a 80 e a 443 no link
+residencial. Nesse caso publique noutras portas com `HTTP_PORT`/`HTTPS_PORT` no
+`.env` e acesse com a porta na URL (`https://seu-host.ddns.net:8443`) — lembrando
+de preencher também o `LIVEKIT_PUBLIC_URL` com essa porta.
+
+### 2. Instalar o certificado do No-IP
+
+O nginx espera dois arquivos em `infra/certs/`:
+
+- `fullchain.pem` — o certificado do seu host **seguido da cadeia intermediária**
+- `privkey.pem` — a chave privada gerada quando você emitiu o CSR
+
+O No-IP entrega o certificado e o bundle da CA separados, então junte-os:
+
+```bash
+mkdir -p infra/certs
+cat seu-host.crt intermediarios.ca-bundle > infra/certs/fullchain.pem
+cp sua-chave.key infra/certs/privkey.pem
+chmod 600 infra/certs/privkey.pem
+```
+
+**A ordem importa e o bundle não é opcional.** Só com o `.crt`, o navegador de
+desktop costuma perdoar (ele tem a intermediária em cache de outra visita), mas
+Android e clientes que não buscam a cadeia sozinhos recusam a conexão — o
+sintoma é "funciona no meu PC e falha no celular".
+
+Confira antes de subir:
+
+```bash
+openssl x509 -in infra/certs/fullchain.pem -noout -subject -dates   # nome e validade
+# a chave tem de casar com o certificado: os dois md5 precisam ser idênticos
+openssl x509 -in infra/certs/fullchain.pem -noout -modulus | openssl md5
+openssl rsa  -in infra/certs/privkey.pem   -noout -modulus | openssl md5
+```
+
+`infra/certs/` está no `.gitignore` — a chave privada nunca entra no repositório.
+
+### 3. Configurar os segredos
 
 ```bash
 cp infra/.env.prod.example infra/.env
 # edite infra/.env — nunca comite este arquivo
 ```
 
-Gere os segredos fortes com `openssl rand -hex 32`. Preencha:
-`POSTGRES_PASSWORD`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET`, `JWT_SECRET`, o
-primeiro admin (`ADMIN_EMAIL` / `ADMIN_PASSWORD`) e o `LIVEKIT_PUBLIC_URL`
-(com TLS: `wss://meet.seu-dominio.com`).
+Preencha o `DOMAIN` (o host do DDNS, sem `https://` e sem barra) e gere os
+segredos com `openssl rand -hex 32`: `POSTGRES_PASSWORD`, `LIVEKIT_API_KEY`,
+`LIVEKIT_API_SECRET`, `JWT_SECRET`, mais o primeiro admin (`ADMIN_EMAIL` /
+`ADMIN_PASSWORD`).
 
-### 3. Subir
+O `LIVEKIT_PUBLIC_URL` **não precisa ser preenchido**: ele sai do `DOMAIN`
+automaticamente, como `wss://$DOMAIN`.
+
+### 4. Subir
 
 ```bash
 cd infra
@@ -200,37 +261,74 @@ docker compose -f docker-compose.prod.yml --env-file .env up -d --build
 ```
 
 No primeiro boot a API aplica as migrações e cria o admin a partir do `.env`
-(idempotente). Verifique:
+(idempotente).
+
+### 5. Verificar
 
 ```bash
-curl http://SEU-IP/api/health     # {"status":"ok","database":"up","livekit":"up"}
+curl -sS https://seu-host.ddns.net/api/health   # {"status":"ok","database":"up","livekit":"up"}
+curl -sSI http://seu-host.ddns.net | head -1    # HTTP/1.1 301 (redirect para HTTPS)
+curl -sSI https://SEU-IP-PUBLICO --insecure     # deve falhar: só o domínio é atendido
 ```
 
-Abra `http://SEU-IP` e entre com o admin do `.env`. **Troque a senha depois.**
+Abra `https://seu-host.ddns.net` e entre com o admin do `.env`. **Troque a senha
+depois.** Não existe acesso por HTTP: o cookie de sessão é `secure` em produção
+e o navegador não o enviaria numa origem sem TLS, então o login só funciona pelo
+domínio em HTTPS.
 
-### 4. Ativar o HTTPS (necessário num domínio real)
+### Onde o domínio vive
 
-Sem TLS a câmera não liga fora de `localhost` — o navegador exige HTTPS. Com o
-DNS já apontando para a VPS:
+Num lugar só: `DOMAIN`, no `infra/.env`. A partir dele,
+
+- o nginx monta o `server_name` dos blocos de HTTP e HTTPS, interpolando
+  `${DOMAIN}` em [default.conf.template](infra/nginx/default.conf.template) pelo
+  `envsubst` do entrypoint oficial da imagem;
+- o compose deriva o `LIVEKIT_PUBLIC_URL` que o navegador usa para o SFU.
+
+Quem chega **pelo IP cru ou por qualquer outro nome não é atendido**: a 80
+responde `444` (fecha a conexão sem resposta) e a 443 recusa o handshake antes
+de apresentar o certificado. Num IP residencial, que bots varrem o dia inteiro,
+isso corta o ruído pela raiz.
+
+Trocar de domínio é editar o `DOMAIN`, pôr o novo certificado em `infra/certs/`
+e recriar o nginx — nenhum arquivo do repositório muda.
+
+### Renovar o certificado
+
+O certificado do No-IP vence em data marcada. Renovar é trocar os dois arquivos
+e reiniciar o container, sem rebuild:
 
 ```bash
-# na VPS, com a stack no ar em HTTP:
-docker run --rm -v "$PWD/certbot/conf:/etc/letsencrypt" \
-  -v "$PWD/certbot/www:/var/www/certbot" -p 80:80 certbot/certbot \
-  certonly --standalone -d meet.SEU-DOMINIO.com
+cat novo.crt novo.ca-bundle > infra/certs/fullchain.pem
+cp nova.key infra/certs/privkey.pem
+docker compose -f docker-compose.prod.yml --env-file .env restart nginx
 ```
 
-Depois, em [infra/nginx/nginx.conf](infra/nginx/nginx.conf), comente o `server`
-de HTTP e descomente os dois blocos de HTTPS (trocando `meet.SEU-DOMINIO.com`);
-em [infra/docker-compose.prod.yml](infra/docker-compose.prod.yml) descomente a
-porta `443` e os volumes do certbot do nginx; ajuste `LIVEKIT_PUBLIC_URL` para
-`wss://meet.SEU-DOMINIO.com` no `.env`. Recrie: `docker compose ... up -d --build`.
-Renove os certificados com `certbot renew` num cron.
+Não há HSTS na configuração, e isso é deliberado: com HSTS ativo, um certificado
+vencido derruba o site sem recurso — o navegador deixa de oferecer a opção de
+prosseguir mesmo assim.
+
+### Duas armadilhas de rede doméstica
+
+**O domínio não resolve de dentro de casa (hairpin NAT).** Muitos roteadores não
+sabem devolver para dentro da rede uma conexão dirigida ao próprio IP público.
+De fora funciona, de dentro dá timeout. A saída é um override de DNS local — no
+roteador ou num Pi-hole — apontando `seu-host.ddns.net` para o IP **local** da
+máquina.
+
+**O IP público mudou e a mídia parou.** O DDNS se atualiza em minutos, mas o
+LiveKit descobriu o IP público via STUN quando subiu e continua anunciando o
+antigo aos navegadores: a sala conecta e o vídeo não passa. Reinicie o SFU:
+
+```bash
+docker compose -f docker-compose.prod.yml --env-file .env restart livekit
+```
 
 ### Comandos úteis
 
 ```bash
 docker compose -f docker-compose.prod.yml --env-file .env logs -f api
+docker compose -f docker-compose.prod.yml --env-file .env exec nginx nginx -t   # valida a config
 docker compose -f docker-compose.prod.yml --env-file .env down        # para tudo (mantém os dados)
 docker compose -f docker-compose.prod.yml --env-file .env down -v     # apaga o volume do Postgres
 docker compose -f docker-compose.prod.yml --env-file .env exec postgres \
@@ -239,7 +337,8 @@ docker compose -f docker-compose.prod.yml --env-file .env exec postgres \
 
 ### Redes muito restritivas (TURN)
 
-Com IP público, a maioria conecta direto. Em redes corporativas que bloqueiam
-UDP, é preciso um TURN sobre TLS na 443 — o LiveKit tem um embutido
-(`turn` no config) ou use coturn. Só configure se ver usuários travando na
-conexão; não é obrigatório para o funcionamento padrão.
+A maioria conecta direto pela faixa UDP. Em redes corporativas que bloqueiam UDP,
+é preciso um TURN sobre TLS na 443 — o LiveKit tem um embutido (`turn` no config)
+ou use coturn. Note que a 443 já é do nginx: um TURN nessa porta exige outro
+endereço ou o `turn` do LiveKit atrás do mesmo nginx. Só configure se ver usuários
+travando na conexão; não é obrigatório para o funcionamento padrão.

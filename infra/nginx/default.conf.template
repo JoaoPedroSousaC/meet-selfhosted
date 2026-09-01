@@ -1,0 +1,131 @@
+# O domínio vive aqui e em nenhum outro lugar: ${DOMAIN} vem do infra/.env e é
+# interpolada pelo envsubst do entrypoint oficial da imagem nginx, que processa
+# /etc/nginx/templates/*.template na subida.
+#
+# NGINX_ENVSUBST_FILTER (no compose) limita a substituição a DOMAIN — sem esse
+# filtro o envsubst também comeria $host, $scheme e $proxy_add_x_forwarded_for,
+# que são variáveis do próprio nginx e precisam chegar intactas ao runtime.
+
+# --- Quem não chega pelo nome não é atendido ----------------------------------
+# Um DDNS mora num IP residencial que bots varrem o dia inteiro. 444 fecha a
+# conexão sem resposta alguma; na 443, ssl_reject_handshake recusa antes mesmo
+# do handshake, então o certificado nunca é exposto a quem bateu pelo IP cru.
+server {
+    listen 80 default_server;
+    server_name _;
+    return 444;
+}
+
+server {
+    listen 443 ssl default_server;
+    server_name _;
+    ssl_reject_handshake on;
+}
+
+# --- HTTP: só redireciona -----------------------------------------------------
+server {
+    listen 80;
+    server_name ${DOMAIN};
+
+    # Servível para uma eventual migração ao Let's Encrypt (desafio HTTP-01).
+    # Hoje o certificado é o do No-IP, montado em /etc/nginx/certs.
+    location /.well-known/acme-challenge/ {
+        root /var/www/certbot;
+    }
+
+    # Assume a 443 pública. Se você publicar o HTTPS noutra porta (HTTPS_PORT no
+    # .env), este redirect aponta para a porta errada — acesse com a porta na URL.
+    location / {
+        return 301 https://$host$request_uri;
+    }
+}
+
+# --- HTTPS: a aplicação -------------------------------------------------------
+server {
+    listen 443 ssl;
+    http2 on;
+    server_name ${DOMAIN};
+
+    # Montados por volume, nunca embutidos na imagem: renovar o certificado do
+    # No-IP é trocar estes dois arquivos e reiniciar o container, sem rebuild.
+    ssl_certificate     /etc/nginx/certs/fullchain.pem;
+    ssl_certificate_key /etc/nginx/certs/privkey.pem;
+
+    ssl_protocols TLSv1.2 TLSv1.3;
+    ssl_prefer_server_ciphers off;
+    ssl_ciphers ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-RSA-AES128-GCM-SHA256:ECDHE-ECDSA-AES256-GCM-SHA384:ECDHE-RSA-AES256-GCM-SHA384:ECDHE-ECDSA-CHACHA20-POLY1305:ECDHE-RSA-CHACHA20-POLY1305;
+    ssl_session_cache shared:SSL:10m;
+    ssl_session_timeout 1d;
+    ssl_session_tickets off;
+
+    # Sem HSTS de propósito: o certificado do No-IP vence em data marcada, e o
+    # HSTS transformaria um certificado expirado em site inacessível — o
+    # navegador recusa o aviso de "prosseguir mesmo assim".
+
+    # Valem para o site inteiro — mas cuidado ao mexer: um add_header dentro de
+    # um location CANCELA a herança de todos os add_header de cima, não só o que
+    # tem o mesmo nome. É por isso que os locations de estático abaixo repetem
+    # os três; sem a repetição, a navegação da SPA saía sem proteção alguma.
+    add_header X-Content-Type-Options nosniff always;
+    add_header X-Frame-Options SAMEORIGIN always;
+    add_header Referrer-Policy strict-origin-when-cross-origin always;
+
+    # Mensagens de chat são pequenas, mas o padrão do nginx é apertado demais.
+    client_max_body_size 2m;
+
+    root /usr/share/nginx/html;
+
+    # Assets do Vite trazem hash no nome: nunca mudam de conteúdo, cacheiam para
+    # sempre.
+    location /assets/ {
+        add_header X-Content-Type-Options nosniff always;
+        add_header X-Frame-Options SAMEORIGIN always;
+        add_header Referrer-Policy strict-origin-when-cross-origin always;
+        add_header Cache-Control "public, max-age=31536000, immutable" always;
+    }
+
+    # O index não tem hash: cacheá-lo serviria uma versão velha do app depois de
+    # cada deploy, apontando para assets que já não existem. É também onde o
+    # try_files da SPA desemboca, então é a resposta de toda navegação — os
+    # headers de segurança precisam estar aqui.
+    location = /index.html {
+        add_header X-Content-Type-Options nosniff always;
+        add_header X-Frame-Options SAMEORIGIN always;
+        add_header Referrer-Policy strict-origin-when-cross-origin always;
+        add_header Cache-Control "no-cache" always;
+    }
+
+    # SPA: o web é estático; qualquer rota desconhecida cai no index.
+    location / {
+        try_files $uri $uri/ /index.html;
+    }
+
+    # API — o front chama tudo sob /api/*. A barra final no proxy_pass corta o
+    # prefixo: /api/health chega à API como /health.
+    location /api/ {
+        proxy_pass http://api:3100/;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        # É o que faz a API saber que a origem foi HTTPS — o cookie de sessão é
+        # secure em produção e não sobreviveria a uma origem tida como HTTP.
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
+    # Sinalização do LiveKit (WebSocket). A MÍDIA (UDP) NÃO passa por aqui — vai
+    # direto do navegador às portas UDP do host, encaminhadas pelo roteador.
+    location /rtc {
+        proxy_pass http://livekit:7880;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        # Buffering atrapalha WebSocket: segura frames que deveriam sair na hora.
+        proxy_buffering off;
+        proxy_read_timeout 86400s;
+        proxy_send_timeout 86400s;
+    }
+}

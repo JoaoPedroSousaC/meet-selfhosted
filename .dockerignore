@@ -7,3 +7,7 @@
 .git
 apps/api/.env
 *.log
+
+# A chave privada do TLS chega ao nginx por volume, em runtime. Fora do contexto
+# de build: nada que não seja copiado para a imagem precisa ser enviado ao daemon.
+infra/certs
