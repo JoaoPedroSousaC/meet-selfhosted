@@ -1,0 +1,27 @@
+# Coleta local. O Prometheus roda no namespace de rede do host (ver a nota em
+# docker-compose.obs.yml), então os alvos são endereços de loopback, não nomes
+# de serviço do compose. Nenhum deles é alcançável de fora da máquina.
+
+global:
+  # 15s é o compromisso: fino o bastante para ver um pico de banda durante uma
+  # chamada, largo o bastante para 15 dias caberem no teto de 2 GB do TSDB.
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+scrape_configs:
+  # A máquina. É daqui que sai o número que decide quantas salas cabem de pé:
+  # o LiveKit não expõe bytes, então a verdade sobre banda está na NIC.
+  - job_name: maquina
+    static_configs:
+      - targets: ['127.0.0.1:9100']
+
+  # O SFU. Expõe salas, participantes, pacotes e histogramas de qualidade —
+  # sem contadores de bytes, o que é justamente o que a NIC cobre acima.
+  - job_name: livekit
+    static_configs:
+      - targets: ['127.0.0.1:6789']
+
+  # O próprio Prometheus, para saber se a coleta está saudável.
+  - job_name: prometheus
+    static_configs:
+      - targets: ['127.0.0.1:9090']

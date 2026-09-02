@@ -19,6 +19,18 @@ room:
 # partir das variáveis LIVEKIT_API_KEY/SECRET).
 key_file: /etc/livekit/keys.yaml
 
+# Métricas no formato Prometheus, em /metrics. A porta NÃO é publicada pelo
+# compose: quem raspa é o Prometheus, vizinho na rede interna. De fora da stack
+# ela não existe.
+#
+# Só é lida na subida do processo — mudar este valor exige reiniciar o
+# livekit-server, o que derruba as chamadas em andamento.
+#
+# Forma nova: o v1.13.6 aceita o antigo prometheus_port de topo, mas loga
+# "prometheus_port is deprecated, please switch to prometheus.port instead".
+prometheus:
+  port: 6789
+
 logging:
   level: info
 

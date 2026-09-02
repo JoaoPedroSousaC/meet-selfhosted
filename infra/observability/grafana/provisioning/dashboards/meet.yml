@@ -1,0 +1,17 @@
+# Carrega os painéis do diretório montado. allowUiUpdates: false porque o JSON
+# no repositório é a fonte da verdade — edições pela UI seriam perdidas na
+# próxima subida, e é melhor que o Grafana as recuse na cara do que as aceite
+# e descarte depois.
+apiVersion: 1
+
+providers:
+  - name: meet
+    orgId: 1
+    folder: Meet
+    type: file
+    disableDeletion: false
+    allowUiUpdates: false
+    updateIntervalSeconds: 30
+    options:
+      path: /var/lib/grafana/dashboards
+      foldersFromFilesStructure: false

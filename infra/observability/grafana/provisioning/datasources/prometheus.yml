@@ -1,0 +1,18 @@
+# Provisionado por arquivo: o Grafana sobe já com a fonte de dados configurada,
+# sem clique nenhum. Editar pela UI não persiste — mexa aqui.
+apiVersion: 1
+
+datasources:
+  - name: Prometheus
+    type: prometheus
+    uid: meet-prometheus
+    access: proxy
+    # Loopback, não o nome do serviço: Grafana e Prometheus rodam no
+    # namespace de rede do host (ver docker-compose.obs.yml), onde o DNS do
+    # compose não existe.
+    url: http://127.0.0.1:9090
+    isDefault: true
+    jsonData:
+      # Casa com o scrape_interval: evita que o Grafana peça resolução mais
+      # fina do que existe e desenhe degraus falsos.
+      timeInterval: 15s
