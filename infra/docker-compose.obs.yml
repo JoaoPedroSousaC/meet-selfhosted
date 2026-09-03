@@ -1,0 +1,115 @@
+# Observabilidade: sobreposição OPCIONAL sobre a stack de produção.
+#
+#   docker compose -f infra/docker-compose.prod.yml \
+#                  -f infra/docker-compose.obs.yml up -d
+#
+# Nesta máquina, junto com o override local — NESTA ORDEM (ver nota sobre
+# !override mais abaixo):
+#
+#   docker compose -f infra/docker-compose.prod.yml \
+#                  -f infra/docker-compose.local.yml \
+#                  -f infra/docker-compose.obs.yml up -d
+#
+# Nada aqui é exposto ao mundo: os três serviços escutam em 127.0.0.1 do host.
+# Na sua máquina isso é o navegador local; na VPS é o outro lado de um túnel:
+#
+#   ssh -L 3000:localhost:3000 usuario@vps
+#
+# O nginx não é tocado e nenhuma porta nova precisa ser aberta no roteador: o
+# `return 444` para quem chega fora do domínio continua valendo integralmente.
+#
+# --- Por que network_mode: host em tudo -------------------------------------
+#
+# Porque /proc/net é relativo ao NAMESPACE DE REDE, não ao sistema de arquivos.
+# Montar o /proc do host num container da rede bridge e apontar --path.procfs
+# para ele NÃO entrega os contadores da placa do host: /proc/net é link para
+# /proc/self/net, que resolve no namespace de quem lê. O resultado é um painel
+# que mostra o eth0 do container — número plausível e completamente errado.
+# (Curiosidade útil no diagnóstico: o collector netclass lê /sys e acerta os
+# NOMES das interfaces mesmo assim, então node_network_up parece correto
+# enquanto os bytes não são.)
+#
+# Com o host netns, a alternativa seria expor as portas em 0.0.0.0. Por isso
+# cada serviço recebe um --web.listen-address explícito de loopback: no host
+# netns os mapeamentos de `ports:` não valem, e o padrão de todos eles é
+# 0.0.0.0. Sem essas flags, este arquivo abriria as métricas para a rede local.
+#
+# Efeito colateral: as portas 9100, 9090 e 3000 do host precisam estar livres.
+
+services:
+  # Publica as métricas do SFU em 127.0.0.1:6789 para o Prometheus, que está no
+  # host netns e não enxerga o DNS do compose.
+  #
+  # `ports` CONCATENA entre arquivos (regra do spec, a mesma que levou o
+  # docker-compose.local.yml a usar !override). É por isso que este arquivo
+  # precisa vir DEPOIS do local na linha de comando: invertido, o !override de
+  # lá apagaria a linha abaixo e o Prometheus perderia o alvo do LiveKit.
+  livekit:
+    ports:
+      - '127.0.0.1:6789:6789'
+
+  # A verdade sobre banda. O LiveKit não expõe contadores de bytes (só
+  # pacotes), então quem responde "quantas salas cabem" é a placa de rede.
+  node-exporter:
+    image: prom/node-exporter:v1.8.2
+    restart: unless-stopped
+    network_mode: host
+    command:
+      - '--path.procfs=/host/proc'
+      - '--path.sysfs=/host/sys'
+      - '--path.rootfs=/host'
+      # Sem isto o painel de disco lista dezenas de montagens do próprio
+      # Docker em vez da partição que interessa.
+      - '--collector.filesystem.mount-points-exclude=^/(sys|proc|dev|host|etc)($$|/)'
+      - '--web.listen-address=127.0.0.1:9100'
+    volumes:
+      - /proc:/host/proc:ro
+      - /sys:/host/sys:ro
+      - /:/host:ro,rslave
+
+  prometheus:
+    image: prom/prometheus:v2.55.1
+    restart: unless-stopped
+    network_mode: host
+    depends_on:
+      - node-exporter
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+      # 15 dias cobre "esta semana esteve pior que a passada?". O teto por
+      # TAMANHO é o que importa numa VPS: com ele o TSDB não tem como encher o
+      # disco, aconteça o que acontecer com a cardinalidade.
+      - '--storage.tsdb.retention.time=15d'
+      - '--storage.tsdb.retention.size=2GB'
+      - '--web.enable-lifecycle'
+      - '--web.listen-address=127.0.0.1:9090'
+    volumes:
+      - ./observability/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus_data:/prometheus
+
+  grafana:
+    image: grafana/grafana-oss:11.3.1
+    restart: unless-stopped
+    network_mode: host
+    depends_on:
+      - prometheus
+    environment:
+      # Equivalente ao --web.listen-address dos outros dois: sem estas duas
+      # variáveis o Grafana sobe em 0.0.0.0:3000.
+      GF_SERVER_HTTP_ADDR: 127.0.0.1
+      GF_SERVER_HTTP_PORT: '3000'
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?defina GRAFANA_ADMIN_PASSWORD no infra/.env}
+      GF_USERS_ALLOW_SIGN_UP: 'false'
+      # Instalação self-hosted não telefona para casa.
+      GF_ANALYTICS_REPORTING_ENABLED: 'false'
+      GF_ANALYTICS_CHECK_FOR_UPDATES: 'false'
+      GF_NEWS_NEWS_FEED_ENABLED: 'false'
+    volumes:
+      - ./observability/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./observability/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana_data:/var/lib/grafana
+
+volumes:
+  prometheus_data:
+  grafana_data:

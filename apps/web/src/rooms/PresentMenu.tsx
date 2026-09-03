@@ -57,7 +57,7 @@ export function PresentMenu({ sharing, onPresent, onStop }: Props): JSX.Element 
         // Vermelho e ícone cortado: enquanto apresenta, este botão só faz uma
         // coisa, e ela é interromper. Repetir o ícone de compartilhar deixaria
         // ambíguo se ele começa ou para.
-        className="flex h-12 w-12 items-center justify-center rounded-full bg-[#ea4335] text-white transition hover:bg-[#f28b82] focus-visible:ring-2 focus-visible:ring-white focus-visible:outline-none"
+        className="flex h-10 w-10 items-center sm:h-12 sm:w-12 justify-center rounded-full bg-[#ea4335] text-white transition hover:bg-[#f28b82] focus-visible:ring-2 focus-visible:ring-white focus-visible:outline-none"
       >
         <ScreenOffIcon />
       </button>
@@ -72,7 +72,7 @@ export function PresentMenu({ sharing, onPresent, onStop }: Props): JSX.Element 
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => setOpen((a) => !a)}
-        className="flex h-12 w-12 items-center justify-center rounded-full bg-[#3c4043] text-[#e8eaed] transition hover:bg-[#5f6368] focus-visible:ring-2 focus-visible:ring-[#8ab4f8] focus-visible:outline-none"
+        className="flex h-10 w-10 items-center sm:h-12 sm:w-12 justify-center rounded-full bg-[#3c4043] text-[#e8eaed] transition hover:bg-[#5f6368] focus-visible:ring-2 focus-visible:ring-[#8ab4f8] focus-visible:outline-none"
       >
         <ScreenIcon />
       </button>

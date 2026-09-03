@@ -342,3 +342,89 @@ A maioria conecta direto pela faixa UDP. Em redes corporativas que bloqueiam UDP
 ou use coturn. Note que a 443 já é do nginx: um TURN nessa porta exige outro
 endereço ou o `turn` do LiveKit atrás do mesmo nginx. Só configure se ver usuários
 travando na conexão; não é obrigatório para o funcionamento padrão.
+
+## Painel de acompanhamento (opcional)
+
+Prometheus, node_exporter e Grafana num overlay separado. Não sobe junto com a
+stack normal: você escolhe carregá-lo passando mais um `-f`.
+
+```bash
+# na VPS
+docker compose -f infra/docker-compose.prod.yml \
+               -f infra/docker-compose.obs.yml --env-file infra/.env up -d
+
+# nesta máquina, com o override local — NESTA ORDEM (ver nota sobre ports abaixo)
+docker compose -f infra/docker-compose.prod.yml \
+               -f infra/docker-compose.local.yml \
+               -f infra/docker-compose.obs.yml up -d
+```
+
+Antes da primeira subida, defina `GRAFANA_ADMIN_PASSWORD` no `infra/.env` — o
+compose recusa subir sem ela em vez de criar um painel com senha padrão.
+
+### Como chegar nele
+
+Os três serviços escutam em **127.0.0.1**, loopback da máquina que roda a stack.
+Nada é publicado para a rede, nenhuma porta nova precisa ser aberta no roteador
+e o nginx não é tocado: o `return 444` para quem chega fora do domínio continua
+valendo igual.
+
+Na sua máquina, isso é só abrir o navegador:
+
+```
+http://localhost:3000
+```
+
+Na VPS, o loopback é o de lá, então vai por túnel:
+
+```bash
+ssh -L 3000:localhost:3000 usuario@vps
+# e então abra http://localhost:3000 no navegador daqui
+```
+
+O mesmo vale para a interface do Prometheus, em `9090`, útil para PromQL
+avulso.
+
+### O que o painel mostra
+
+| Linha | Responde |
+| --- | --- |
+| A placa de rede | Quantos Mbps estão saindo e quanto sobra do link. **É o gargalo real** — o LiveKit não expõe contadores de bytes, só de pacotes, então a verdade sobre banda está na NIC. Ajuste a velocidade do link na variável do topo para a linha de teto significar algo. |
+| Sintomas de saturação | Qualidade média das conexões, descarte de pacotes e latência de repasse. Quando o link satura, a chamada não cai — ela piora em silêncio. É aqui que isso aparece. |
+| Carga do SFU | Salas ativas e participantes conectados. |
+| A máquina | CPU, memória e disco. |
+
+Os painéis de qualidade e latência ficam sem dados enquanto não há ninguém em
+chamada: são médias sobre histogramas, e sem amostra não há divisão.
+
+### Duas coisas que custam caro se esquecer
+
+**Ligar as métricas do LiveKit derruba as chamadas em curso.** A opção
+`prometheus.port` (em `infra/livekit.prod.yaml`) só é lida na subida do
+processo, então a primeira vez exige recriar o container. Faça numa janela sem
+reunião.
+
+**A ordem dos `-f` importa.** `docker-compose.obs.yml` publica a porta de
+métricas do LiveKit, e `ports` **concatena** entre arquivos — mas
+`docker-compose.local.yml` usa `ports: !override`, que substitui a lista
+inteira. Se o local vier depois do obs, ele apaga essa publicação e o Prometheus
+fica sem o alvo do LiveKit. Obs por último.
+
+### Por que host network
+
+Os três containers usam `network_mode: host`, o que não é o padrão deste
+repositório e merece explicação. `/proc/net` é relativo ao **namespace de
+rede**, não ao sistema de arquivos: montar o `/proc` do host num container da
+rede bridge entrega os contadores do `eth0` *do container*, não os da placa da
+máquina. O número parece plausível e está errado. Como o host netns ignora
+mapeamentos de `ports`, cada serviço recebe um endereço de escuta explícito
+(`--web.listen-address`, `GF_SERVER_HTTP_ADDR`) — sem eles, subiriam em
+`0.0.0.0` e exporiam as métricas para a rede local.
+
+Consequência: as portas 3000, 9090 e 9100 do host precisam estar livres.
+
+### Custo
+
+Prometheus e Grafana somam cerca de 250 MB de RAM. O banco de métricas guarda 15
+dias com teto rígido de 2 GB (`--storage.tsdb.retention.size`), então não tem
+como encher o disco. O `node_exporter` monta `/` como somente-leitura.

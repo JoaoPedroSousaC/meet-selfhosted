@@ -5,3 +5,14 @@ import '@testing-library/jest-dom/vitest';
 if (!Element.prototype.scrollIntoView) {
   Element.prototype.scrollIntoView = (): void => undefined;
 }
+
+// jsdom também não implementa ResizeObserver. O observador registra e nunca
+// dispara: nada muda de tamanho aqui, e a grade cai no padrão de colunas —
+// que é testado direto em tiling.test.ts, sem DOM.
+if (!('ResizeObserver' in globalThis)) {
+  globalThis.ResizeObserver = class {
+    observe(): void {}
+    unobserve(): void {}
+    disconnect(): void {}
+  } as unknown as typeof ResizeObserver;
+}

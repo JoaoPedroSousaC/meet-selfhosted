@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Track } from 'livekit-client';
@@ -11,6 +11,9 @@ type Ref = {
     isLocal?: boolean;
     isMicrophoneEnabled?: boolean;
     permissions?: { canPublish: boolean };
+    // O halo de fala pergunta pela publicação do microfone; aqui ninguém
+    // publica nada, e o halo some sozinho com volume zero.
+    getTrackPublication?: () => undefined;
   };
   source: string;
   // Placeholder (participante sem nada publicado) não tem publication.
@@ -38,6 +41,7 @@ const setScreenShareEnabled = vi.fn();
 const localMock = {
   identity: 'eu',
   name: 'Eu',
+  getTrackPublication: () => undefined,
   // isLocal: é assim que o useParticipants entrega o participante local, e a
   // grade separa por ele quem vira miniatura de quem vai para o mosaico.
   isLocal: true,
@@ -49,6 +53,7 @@ vi.mock('@livekit/components-react', () => ({
   useTracks: () => tracks,
   useParticipants: () => peopleInRoom(),
   useIsSpeaking: () => false,
+  useMultibandTrackVolume: () => [0],
   useLocalParticipant: () => ({ localParticipant: localMock }),
   isTrackReference: (r: Ref) => r.publication !== undefined,
   VideoTrack: ({ trackRef }: { trackRef: Ref }) => (
@@ -58,7 +63,14 @@ vi.mock('@livekit/components-react', () => ({
 
 function camera(identity: string, name: string, extras: Partial<Ref['participant']> = {}): Ref {
   return {
-    participant: { identity, name, isLocal: false, isMicrophoneEnabled: true, ...extras },
+    participant: {
+      identity,
+      name,
+      isLocal: false,
+      isMicrophoneEnabled: true,
+      getTrackPublication: () => undefined,
+      ...extras,
+    },
     source: Track.Source.Camera,
     publication: {},
   };
@@ -68,24 +80,45 @@ function ownCamera(name = 'Eu'): Ref {
 }
 function ownScreenShare(): Ref {
   return {
-    participant: { identity: 'eu', name: 'Eu', isLocal: true, isMicrophoneEnabled: true },
+    participant: {
+      identity: 'eu',
+      name: 'Eu',
+      isLocal: true,
+      isMicrophoneEnabled: true,
+      getTrackPublication: () => undefined,
+    },
     source: Track.Source.ScreenShare,
     publication: {},
   };
 }
 function screenShare(identity: string, name: string): Ref {
   return {
-    participant: { identity, name, isLocal: false, isMicrophoneEnabled: true },
+    participant: {
+      identity,
+      name,
+      isLocal: false,
+      isMicrophoneEnabled: true,
+      getTrackPublication: () => undefined,
+    },
     source: Track.Source.ScreenShare,
     publication: {},
   };
 }
 function placeholder(identity: string, name: string): Ref {
-  return { participant: { identity, name, isLocal: false }, source: Track.Source.Camera };
+  return {
+    participant: { identity, name, isLocal: false, getTrackPublication: () => undefined },
+    source: Track.Source.Camera,
+  };
 }
 
 function person(identity: string, name: string): Ref['participant'] {
-  return { identity, name, isLocal: false, isMicrophoneEnabled: true };
+  return {
+    identity,
+    name,
+    isLocal: false,
+    isMicrophoneEnabled: true,
+    getTrackPublication: () => undefined,
+  };
 }
 
 beforeEach(() => {
@@ -117,13 +150,24 @@ describe('VideoGrid', () => {
     expect(screen.queryByTestId('participant-tile')).not.toBeInTheDocument();
   });
 
-  it('mostra os outros na grade e a própria câmera como miniatura', () => {
+  it('põe você na grade junto dos outros, e por último', () => {
     tracks.push(ownCamera(), camera('u1', 'Ana'), camera('u2', 'Bruno'));
     render(<VideoGrid layout="auto" pinned={null} onPin={vi.fn()} />);
 
-    // Dois na grade mais a miniatura própria.
-    expect(screen.getAllByTestId('participant-tile')).toHaveLength(3);
+    const tiles = within(screen.getByTestId('grid')).getAllByTestId('participant-tile');
+    expect(tiles).toHaveLength(3);
+    expect(tiles.at(-1)?.querySelector('video')).toHaveAttribute('data-identity', 'eu');
+    expect(screen.queryByTestId('self-pip')).not.toBeInTheDocument();
     expect(screen.queryByTestId('stage')).not.toBeInTheDocument();
+  });
+
+  it('na apresentação você entra na faixa, não por cima dela', () => {
+    tracks.push(ownCamera(), camera('u1', 'Ana'), screenShare('u2', 'Bruno'));
+    render(<VideoGrid layout="auto" pinned={null} onPin={vi.fn()} />);
+
+    const inStrip = within(screen.getByTestId('strip')).getAllByTestId('participant-tile');
+    expect(inStrip).toHaveLength(3);
+    expect(screen.queryByTestId('self-pip')).not.toBeInTheDocument();
   });
 
   it('marca quem está com o microfone mudo', () => {
@@ -219,6 +263,13 @@ describe('VideoGrid', () => {
     expect(screen.getAllByTestId('participant-tile')).toHaveLength(1);
   });
 
+  it('no destaque você vira miniatura, porque a faixa não existe', () => {
+    tracks.push(ownCamera(), camera('u1', 'Ana'), screenShare('u2', 'Bruno'));
+    render(<VideoGrid layout="spotlight" pinned={null} onPin={vi.fn()} />);
+
+    expect(screen.getByTestId('self-pip')).toBeInTheDocument();
+  });
+
   it('pede para fixar ao clicar no alfinete do tile', async () => {
     const onPin = vi.fn();
     tracks.push(ownCamera(), camera('u1', 'Ana'));
@@ -241,8 +292,25 @@ describe('VideoGrid', () => {
     tracks.push(ownCamera(), camera('u1', 'Ana'), ownScreenShare());
     render(<VideoGrid layout="auto" pinned={null} onPin={vi.fn()} />);
 
-    await userEvent.click(screen.getByRole('button', { name: 'Parar de apresentar' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Parar apresentação' }));
     expect(setScreenShareEnabled).toHaveBeenCalledWith(false);
+  });
+
+  it('explica por que a própria tela não aparece', () => {
+    tracks.push(ownCamera(), ownScreenShare());
+    render(<VideoGrid layout="auto" pinned={null} onPin={vi.fn()} />);
+
+    expect(screen.getByText(/espelho infinito/)).toBeInTheDocument();
+  });
+
+  it('mostra a própria tela para quem insiste, assumindo o espelho', async () => {
+    tracks.push(ownCamera(), camera('u1', 'Ana'), ownScreenShare());
+    render(<VideoGrid layout="auto" pinned={null} onPin={vi.fn()} />);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Mostrar minha tela mesmo assim' }));
+
+    const palco = screen.getByTestId('stage');
+    expect(palco.querySelector('video')).toHaveAttribute('data-source', 'screen_share');
   });
 
   it('mostra normalmente a tela de outra pessoa', () => {
@@ -315,11 +383,11 @@ describe('VideoGrid', () => {
     expect(screen.getByText('Bruno está fixado na sua tela')).toBeInTheDocument();
   });
 
-  it('some com a própria miniatura vazia? não: sem câmera você vira avatar', () => {
+  it('sem câmera você continua na grade, como avatar', () => {
     tracks.push(camera('u1', 'Ana'));
     render(<VideoGrid layout="auto" pinned={null} onPin={vi.fn()} />);
 
-    // Ana na grade + você, sem câmera, ainda visível como miniatura.
-    expect(screen.getAllByTestId('participant-tile')).toHaveLength(2);
+    // Ana e você, lado a lado — sem vídeo o seu lugar vira as suas iniciais.
+    expect(within(screen.getByTestId('grid')).getAllByTestId('participant-tile')).toHaveLength(2);
   });
 });

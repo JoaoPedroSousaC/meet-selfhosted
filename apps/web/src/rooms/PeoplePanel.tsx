@@ -39,7 +39,7 @@ export function PeoplePanel({ open, onClose, pinned, onPin }: Props): JSX.Elemen
         {`${people.length} ${people.length === 1 ? 'pessoa' : 'pessoas'}`}
       </p>
 
-      <ul className="flex-1 overflow-y-auto px-2 pb-3">
+      <ul className="scroll-slim flex-1 overflow-y-auto px-2 pb-3">
         {people.map((p) => {
           const name = p.name || p.identity;
           const isPinned = pinned === cameraPinKey(p.identity);

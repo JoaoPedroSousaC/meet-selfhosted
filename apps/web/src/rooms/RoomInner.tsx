@@ -57,16 +57,20 @@ export function RoomInner({ slug, onLeave }: Props): JSX.Element {
 
   return (
     <>
-      <div className="relative flex min-h-0 flex-1 gap-3 pr-3">
+      <div className="relative flex min-h-0 flex-1 gap-3 pr-0 sm:pr-3">
         <div className="flex min-w-0 flex-1 flex-col">
           <VideoGrid layout={layout} pinned={pinned} onPin={setPinned} />
         </div>
 
         {/* flex + min-h-0: sem isso a aside fica do tamanho do conteúdo em vez
             de acompanhar a altura da tela. Só existe quando há painel aberto —
-            um contêiner vazio ainda somaria o gap da linha. */}
+            um contêiner vazio ainda somaria o gap da linha.
+
+            No celular o painel cobre o vídeo em vez de dividir a linha com
+            ele: lado a lado, os 320px do chat não sobravam de uma tela de
+            360px, e a reunião virava uma tira preta. */}
         {panel !== 'none' && (
-          <div className="flex min-h-0 py-3">
+          <div className="absolute inset-0 z-20 flex min-h-0 p-3 lg:static lg:p-0 lg:py-3">
             <Chat
               open={chatOpen}
               messages={chatMessages}
@@ -86,7 +90,7 @@ export function RoomInner({ slug, onLeave }: Props): JSX.Element {
         <MessagePreview message={preview} onOpenChat={() => setPanel('chat')} />
       </div>
 
-      <footer className="flex items-center justify-between px-4">
+      <footer className="flex items-center justify-between px-2 sm:px-4">
         <span className="hidden w-48 truncate text-sm text-[#e8eaed] sm:block">{slug}</span>
         <ControlBar
           onLeave={onLeave}
