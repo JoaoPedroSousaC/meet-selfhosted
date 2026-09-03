@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ControlBar } from './ControlBar';
@@ -73,8 +73,72 @@ describe('ControlBar', () => {
 
   it('oferece trocar microfone e câmera sem sair da chamada', async () => {
     renderComponent();
-    expect(screen.getByRole('button', { name: 'Trocar microfone' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Opções de áudio' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Trocar câmera' })).toBeInTheDocument();
+  });
+
+  it('esconde a linha de áudio até alguém pedir por ela', () => {
+    renderComponent();
+    expect(screen.queryByRole('button', { name: /em uso/ })).not.toBeInTheDocument();
+  });
+
+  it('a seta do microfone abre a linha com microfone e saída de som', async () => {
+    renderComponent();
+    await userEvent.click(screen.getByRole('button', { name: 'Opções de áudio' }));
+
+    expect(screen.getByRole('button', { name: /Trocar microfone, em uso/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Trocar alto-falante, em uso/ })).toBeInTheDocument();
+  });
+
+  it('fecha a linha de áudio ao clicar fora dela', async () => {
+    renderComponent();
+    await userEvent.click(screen.getByRole('button', { name: 'Opções de áudio' }));
+    expect(screen.getByRole('button', { name: /Trocar microfone, em uso/ })).toBeInTheDocument();
+
+    await userEvent.click(document.body);
+
+    expect(screen.queryByRole('button', { name: /em uso/ })).not.toBeInTheDocument();
+  });
+
+  it('fecha a linha dois segundos depois que o mouse sai', () => {
+    vi.useFakeTimers();
+    try {
+      renderComponent();
+      fireEvent.click(screen.getByRole('button', { name: 'Opções de áudio' }));
+      fireEvent.mouseLeave(document.getElementById('linha-de-audio') as HTMLElement);
+
+      act(() => void vi.advanceTimersByTime(2000));
+
+      expect(screen.queryByRole('button', { name: /em uso/ })).not.toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('não fecha se o mouse voltar antes dos dois segundos', () => {
+    vi.useFakeTimers();
+    try {
+      renderComponent();
+      fireEvent.click(screen.getByRole('button', { name: 'Opções de áudio' }));
+      const linha = document.getElementById('linha-de-audio') as HTMLElement;
+
+      fireEvent.mouseLeave(linha);
+      act(() => void vi.advanceTimersByTime(1500));
+      fireEvent.mouseEnter(linha);
+      act(() => void vi.advanceTimersByTime(2000));
+
+      expect(screen.getByRole('button', { name: /Trocar microfone, em uso/ })).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('a mesma seta fecha a linha de áudio', async () => {
+    renderComponent();
+    await userEvent.click(screen.getByRole('button', { name: 'Opções de áudio' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Opções de áudio' }));
+
+    expect(screen.queryByRole('button', { name: /em uso/ })).not.toBeInTheDocument();
   });
 
   it('apresenta a tela inteira com a superfície e o content hint certos', async () => {

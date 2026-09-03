@@ -1,4 +1,4 @@
-import type { JSX } from 'react';
+import { useEffect, useState, type JSX } from 'react';
 import { Track } from 'livekit-client';
 import {
   isTrackReference,
@@ -10,8 +10,11 @@ import {
 } from '@livekit/components-react';
 import { ConnectionIndicator } from './ConnectionIndicator';
 import { SpeakingIndicator } from './SpeakingIndicator';
+import { SpeakingHalo } from './SpeakingHalo';
 import { PinIcon } from './PeoplePanel';
 import { cameraPinKey, pinKey } from './pinning';
+import { tileColumns } from './tiling';
+import { useElementSize } from './useElementSize';
 import type { Layout } from './layout';
 
 // Referência com track de verdade. useTracks devolve também placeholders —
@@ -64,19 +67,22 @@ function initials(name: string): string {
     .join('');
 }
 
-/**
- * Quantas colunas para n pessoas. O Meet mantém os tiles perto do quadrado:
- * uma raiz quadrada arredondada dá exatamente isso sem tabela de casos.
- */
-function columns(n: number): string {
-  return `repeat(${Math.max(1, Math.ceil(Math.sqrt(n)))}, minmax(0, 1fr))`;
-}
-
-function Avatar({ name, className = '' }: { name: string; className?: string }): JSX.Element {
+function Avatar({
+  name,
+  participant,
+  className = '',
+}: {
+  name: string;
+  participant: Person;
+  className?: string;
+}): JSX.Element {
   return (
     <div className={`flex h-full w-full items-center justify-center bg-[#3c4043] ${className}`}>
-      <span className="flex h-16 w-16 items-center justify-center rounded-full bg-[#5f6368] text-xl text-[#e8eaed]">
-        {initials(name)}
+      <span className="relative flex h-16 w-16 items-center justify-center">
+        <SpeakingHalo participant={participant} />
+        <span className="relative flex h-16 w-16 items-center justify-center rounded-full bg-[#5f6368] text-xl text-[#e8eaed]">
+          {initials(name)}
+        </span>
       </span>
     </div>
   );
@@ -121,7 +127,7 @@ function Tile({
           className={`h-full w-full ${isScreen ? 'object-contain' : 'object-cover'}`}
         />
       ) : (
-        <Avatar name={nameOf(slot)} />
+        <Avatar name={nameOf(slot)} participant={slot.participant} />
       )}
 
       <button
@@ -163,6 +169,9 @@ export function VideoGrid({ layout, pinned, onPin }: Props): JSX.Element {
   });
   const participants = useParticipants();
   const { localParticipant } = useLocalParticipant();
+  // A grade se mede para escolher as colunas: numa tela em pé duas pessoas
+  // ficam empilhadas, e numa bem larga três cabem na mesma linha.
+  const [gridRef, grid] = useElementSize<HTMLDivElement>();
 
   // Descartar placeholders: só referências com track publicada são renderizáveis.
   const published = tracks.filter(isTrackReference);
@@ -195,11 +204,23 @@ export function VideoGrid({ layout, pinned, onPin }: Props): JSX.Element {
       ref,
     }));
 
-  // A própria câmera vira miniatura sobreposta, como no Meet — e não mais um
-  // tile igual aos outros competindo por espaço na grade.
+  // Ver a própria tela é opcional, e começa desligado: o palco explica o
+  // espelho infinito antes, como no Meet. Ao parar de apresentar a escolha se
+  // desfaz, para a próxima apresentação começar de novo pelo aviso.
+  const [mirror, setMirror] = useState(false);
+  const sharingOwnScreen = screens.some(isOwnScreen);
+  useEffect(() => {
+    if (!sharingOwnScreen) setMirror(false);
+  }, [sharingOwnScreen]);
+
+  // Você é um tile como qualquer outro, e o último da fila — é o padrão do
+  // Meet. Como miniatura sobreposta a sua imagem tampava a de quem estava
+  // falando assim que a sala enchia, justo quando cada lugar vale mais.
   const own = people.find((s) => s.participant.isLocal);
   const others = people.filter((s) => !s.participant.isLocal);
   const screen = screens[0];
+
+  const roster = own ? [...others, ...screens, own] : [...others, ...screens];
 
   const pinnedItem = pinned ? [...people, ...screens].find((s) => s.key === pinned) : undefined;
 
@@ -221,8 +242,11 @@ export function VideoGrid({ layout, pinned, onPin }: Props): JSX.Element {
             <Tile slot={own} pinned={false} onPin={onPin} />
           ) : (
             <div className="flex h-full w-full flex-col items-center justify-center gap-3 rounded-lg bg-[#3c4043]">
-              <div className="flex h-20 w-20 items-center justify-center rounded-full bg-[#5f6368] text-2xl text-[#e8eaed]">
-                {initials(localName)}
+              <div className="relative flex h-20 w-20 items-center justify-center">
+                <SpeakingHalo participant={localParticipant} />
+                <div className="relative flex h-20 w-20 items-center justify-center rounded-full bg-[#5f6368] text-2xl text-[#e8eaed]">
+                  {initials(localName)}
+                </div>
               </div>
               <p className="text-sm text-[#9aa0a6]">Sua câmera está desligada</p>
             </div>
@@ -242,12 +266,12 @@ export function VideoGrid({ layout, pinned, onPin }: Props): JSX.Element {
   // faixa leva tudo o que não está no palco, apresentação inclusive. Antes só
   // levava câmeras, então fixar alguém fazia a tela compartilhada sumir sem
   // deixar caminho de volta.
-  const inStrip =
-    layout === 'spotlight'
-      ? []
-      : [...people, ...screens].filter(
-          (s) => s !== spotlighted && !(s.source === Track.Source.Camera && s.participant.isLocal),
-        );
+  const inStrip = layout === 'spotlight' ? [] : roster.filter((s) => s !== spotlighted);
+
+  // Miniatura só onde não sobrou lugar para você: no destaque, que apaga a
+  // faixa de propósito. Em qualquer outro modo o seu tile está na tela, e
+  // repetir a sua imagem por cima dos outros seria tirar espaço de graça.
+  const asPip = own && own !== spotlighted && !inStrip.includes(own) ? own : undefined;
 
   return (
     <div className="relative flex min-h-0 flex-1 flex-col p-3">
@@ -277,34 +301,49 @@ export function VideoGrid({ layout, pinned, onPin }: Props): JSX.Element {
               )}
             </div>
             <div className="min-h-0 flex-1 overflow-hidden rounded-lg bg-black">
-              {isOwnScreen(spotlighted) ? (
-                // A própria tela não volta para você: renderizá-la produz o
+              {isOwnScreen(spotlighted) && !mirror ? (
+                // A própria tela não volta sozinha: renderizá-la produz o
                 // espelho infinito — a tela mostrando a tela mostrando a tela.
-                <div className="flex h-full w-full flex-col items-center justify-center gap-4 bg-[#3c4043]">
-                  <p className="text-lg text-[#e8eaed]">Você está apresentando</p>
-                  <p className="max-w-sm px-6 text-center text-sm text-[#9aa0a6]">
-                    As outras pessoas estão vendo o que você compartilhou.
+                // Quem quiser ver assim mesmo tem o botão; quem só quer saber
+                // o que fazer tem o aviso, com as duas saídas do Meet.
+                <div className="flex h-full w-full flex-col items-center justify-center gap-4 bg-[#3c4043] px-6 text-center">
+                  <p className="text-2xl text-[#e8eaed]">Você está apresentando</p>
+                  <p className="max-w-xl text-sm text-[#9aa0a6]">
+                    Para evitar o efeito de espelho infinito, não compartilhe sua tela inteira nem a
+                    janela do navegador. Em vez disso, compartilhe apenas uma guia ou outra janela.
                   </p>
-                  <button
-                    type="button"
-                    onClick={() => void localParticipant.setScreenShareEnabled(false)}
-                    className="rounded-full bg-[#ea4335] px-6 py-2.5 text-sm font-medium text-white transition hover:bg-[#f28b82] focus-visible:ring-2 focus-visible:ring-white focus-visible:outline-none"
-                  >
-                    Parar de apresentar
-                  </button>
+                  <div className="mt-2 flex flex-wrap items-center justify-center gap-3">
+                    <button
+                      type="button"
+                      onClick={() => setMirror(true)}
+                      className="rounded-full border border-[#5f6368] px-6 py-2.5 text-sm font-medium text-[#8ab4f8] transition hover:bg-[#8ab4f8]/10 focus-visible:ring-2 focus-visible:ring-[#8ab4f8] focus-visible:outline-none"
+                    >
+                      Mostrar minha tela mesmo assim
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void localParticipant.setScreenShareEnabled(false)}
+                      className="rounded-full border border-[#5f6368] px-6 py-2.5 text-sm font-medium text-[#8ab4f8] transition hover:bg-[#8ab4f8]/10 focus-visible:ring-2 focus-visible:ring-[#8ab4f8] focus-visible:outline-none"
+                    >
+                      Parar apresentação
+                    </button>
+                  </div>
                 </div>
               ) : spotlighted.ref ? (
                 <VideoTrack trackRef={spotlighted.ref} className="h-full w-full object-contain" />
               ) : (
                 // Fixar quem está sem câmera é legítimo: dá para acompanhar
                 // quem fala mesmo sem vídeo.
-                <Avatar name={nameOf(spotlighted)} />
+                <Avatar name={nameOf(spotlighted)} participant={spotlighted.participant} />
               )}
             </div>
           </section>
 
           {inStrip.length > 0 && (
-            <aside className="flex shrink-0 gap-3 overflow-x-auto lg:w-52 lg:flex-col lg:overflow-x-visible lg:overflow-y-auto">
+            <aside
+              data-testid="strip"
+              className="scroll-slim flex shrink-0 gap-3 overflow-x-auto lg:w-52 lg:flex-col lg:overflow-x-visible lg:overflow-y-auto"
+            >
               {inStrip.map((slot) => (
                 <div key={slot.key} className="aspect-video w-36 shrink-0 lg:w-full">
                   <Tile slot={slot} pinned={slot.key === pinned} onPin={onPin} />
@@ -315,8 +354,12 @@ export function VideoGrid({ layout, pinned, onPin }: Props): JSX.Element {
         </div>
       ) : (
         <div
-          className="grid min-h-0 flex-1 auto-rows-fr gap-3"
-          style={{ gridTemplateColumns: columns(inStrip.length) }}
+          ref={gridRef}
+          data-testid="grid"
+          className="grid min-h-0 flex-1 auto-rows-fr gap-2 sm:gap-3"
+          style={{
+            gridTemplateColumns: `repeat(${tileColumns(inStrip.length, grid.width, grid.height)}, minmax(0, 1fr))`,
+          }}
         >
           {inStrip.map((slot) => (
             <Tile key={slot.key} slot={slot} pinned={slot.key === pinned} onPin={onPin} />
@@ -324,9 +367,12 @@ export function VideoGrid({ layout, pinned, onPin }: Props): JSX.Element {
         </div>
       )}
 
-      {own && own !== spotlighted && (
-        <div className="absolute right-5 bottom-5 aspect-video w-40 overflow-hidden rounded-lg shadow-xl sm:w-52">
-          <Tile slot={own} pinned={own.key === pinned} onPin={onPin} />
+      {asPip && (
+        <div
+          data-testid="self-pip"
+          className="absolute right-3 bottom-3 aspect-video w-28 overflow-hidden rounded-lg shadow-xl sm:right-5 sm:bottom-5 sm:w-40 lg:w-52"
+        >
+          <Tile slot={asPip} pinned={asPip.key === pinned} onPin={onPin} />
         </div>
       )}
     </div>

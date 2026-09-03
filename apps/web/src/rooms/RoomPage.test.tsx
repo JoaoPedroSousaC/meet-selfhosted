@@ -16,6 +16,8 @@ vi.mock('@livekit/components-react', () => ({
   RoomAudioRenderer: () => null,
   useTracks: () => [],
   useIsSpeaking: () => false,
+  // O halo de fala mede o volume; nestes testes ninguém fala.
+  useMultibandTrackVolume: () => [0],
   isTrackReference: () => true,
   useParticipants: () => [],
   useConnectionQualityIndicator: () => ({ quality: 'excellent' }),
@@ -29,6 +31,7 @@ vi.mock('@livekit/components-react', () => ({
       setMicrophoneEnabled: vi.fn(),
       setCameraEnabled: vi.fn(),
       setScreenShareEnabled: vi.fn(),
+      getTrackPublication: () => undefined,
     },
   }),
   useMediaDeviceSelect: () => ({
@@ -126,9 +129,7 @@ describe('RoomPage', () => {
     await userEvent.type(field, 'Visitante');
     await userEvent.click(screen.getByRole('button', { name: 'Entrar' }));
 
-    expect(
-      await screen.findByRole('button', { name: 'Entrar na sala' }),
-    ).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Entrar na sala' })).toBeInTheDocument();
     vi.unstubAllGlobals();
   });
 

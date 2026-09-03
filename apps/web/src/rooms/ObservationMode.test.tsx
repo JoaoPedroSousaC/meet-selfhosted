@@ -30,7 +30,15 @@ vi.mock('@livekit/components-react', () => ({
   useParticipants: () => [],
   isTrackReference: () => true,
   useIsSpeaking: () => false,
-  useLocalParticipant: () => ({ localParticipant: { identity: 'observer:u1', name: 'Fiscal' } }),
+  useLocalParticipant: () => ({
+    localParticipant: {
+      identity: 'observer:u1',
+      name: 'Fiscal',
+      getTrackPublication: () => undefined,
+    },
+  }),
+  // O halo de fala mede o volume; nestes testes ninguém fala.
+  useMultibandTrackVolume: () => [0],
 }));
 
 function renderComponent(): void {

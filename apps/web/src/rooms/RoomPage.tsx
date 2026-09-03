@@ -95,7 +95,10 @@ export function RoomPage(): JSX.Element {
       // Sem handler de desconexão que derrube a sala: o LiveKit reconecta
       // sozinho, e jogar o usuário de volta para a pré-sala a cada queda
       // transitória destruiria a sessão no meio de uma reconexão normal.
-      className="flex h-screen flex-col bg-[#202124]"
+      //
+      // 100dvh e não 100vh: no celular a barra do navegador entra na conta de
+      // vh, e o rodapé com os controles nascia abaixo da dobra.
+      className="flex h-[100dvh] flex-col overflow-hidden bg-[#202124]"
     >
       <RoomInner slug={slug} onLeave={() => navigate('/')} />
 

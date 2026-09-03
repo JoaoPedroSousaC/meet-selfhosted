@@ -36,7 +36,7 @@ export function LayoutSelector({ layout, onChange }: Props): JSX.Element {
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => setOpen((a) => !a)}
-        className="flex h-12 w-12 items-center justify-center rounded-full bg-[#3c4043] text-[#e8eaed] transition hover:bg-[#5f6368] focus-visible:ring-2 focus-visible:ring-[#8ab4f8] focus-visible:outline-none"
+        className="flex h-10 w-10 items-center sm:h-12 sm:w-12 justify-center rounded-full bg-[#3c4043] text-[#e8eaed] transition hover:bg-[#5f6368] focus-visible:ring-2 focus-visible:ring-[#8ab4f8] focus-visible:outline-none"
       >
         <svg viewBox="0 0 24 24" className="h-5 w-5" aria-hidden="true">
           <path

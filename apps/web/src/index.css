@@ -1,4 +1,4 @@
-@import "tailwindcss";
+@import 'tailwindcss';
 
 /* Barras do indicador de fala. Sob prefers-reduced-motion elas simplesmente
    não animam — a presença do indicador já comunica quem está falando. */
@@ -9,5 +9,36 @@
   }
   50% {
     transform: scaleY(1);
+  }
+}
+
+/* Barra de rolagem fina no lugar da nativa, que no Chrome é uma faixa branca
+   grossa — do tamanho de meio tile na faixa lateral. Um cinza translúcido
+   serve tanto ao fundo escuro da sala quanto aos painéis brancos, então basta
+   uma utilidade para as três áreas roláveis. */
+@utility scroll-slim {
+  scrollbar-width: thin;
+  scrollbar-color: rgb(154 160 166 / 0.5) transparent;
+
+  &::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+
+  &::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  /* A borda transparente com background-clip afina o polegar sem estreitar a
+     área de clique: sobra uma folga de 2px de cada lado. */
+  &::-webkit-scrollbar-thumb {
+    background-color: rgb(154 160 166 / 0.5);
+    border: 2px solid transparent;
+    border-radius: 9999px;
+    background-clip: content-box;
+  }
+
+  &::-webkit-scrollbar-thumb:hover {
+    background-color: rgb(232 234 237 / 0.7);
   }
 }

@@ -59,7 +59,7 @@ export function Chat({ open, messages, sending, onSend, onClose }: Props): JSX.E
         </button>
       </header>
 
-      <div className="flex-1 space-y-4 overflow-y-auto px-4 py-3">
+      <div className="scroll-slim flex-1 space-y-4 overflow-y-auto px-4 py-3">
         {messages.length === 0 ? (
           <p className="text-sm text-slate-500">
             As mensagens só ficam visíveis para quem está na chamada e somem quando ela termina.
