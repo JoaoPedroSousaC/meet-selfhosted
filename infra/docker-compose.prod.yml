@@ -19,6 +19,19 @@ services:
   livekit:
     image: livekit/livekit-server:v1.13.6
     restart: unless-stopped
+    # DNS público explícito. use_external_ip (livekit.prod.yaml) descobre o IP
+    # público por STUN, e para isso precisa resolver stun1.l.google.com ANTES de
+    # o servidor subir — sem resolver, ele morre com "could not validate RTC
+    # config: could not resolve external IP" e o restart o coloca em loop.
+    #
+    # Em hosts com systemd-resolved, o /etc/resolv.conf aponta para o stub
+    # 127.0.0.53. Esse endereço é loopback: dentro do container ele cai no
+    # loopback DO CONTAINER, onde não há resolvedor algum — o DNS falha com
+    # "connection refused". Fixar os servidores aqui torna a stack independente
+    # de como o resolvedor do host está montado.
+    dns:
+      - 1.1.1.1
+      - 8.8.8.8
     # keys.yaml é gerado a partir das variáveis antes de o servidor subir.
     entrypoint:
       - sh

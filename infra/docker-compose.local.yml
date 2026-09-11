@@ -1,0 +1,45 @@
+# Override para rodar a stack de PRODUÇÃO nesta máquina, sem DDNS e sem
+# certificado emitido por autoridade.
+#
+#   docker compose -f infra/docker-compose.prod.yml -f infra/docker-compose.local.yml up -d --build
+#
+# Muda só o que é incompatível com esta máquina; docker-compose.prod.yml continua
+# sendo a configuração de servidor de verdade, intocada. O resto da adaptação
+# vive no infra/.env (DOMAIN=localhost) e no certificado autoassinado de
+# infra/certs/.
+
+services:
+  livekit:
+    # A faixa padrão de mídia (50000-50019/udp) colide com o AnyDesk, que já
+    # escuta na 50001 desta máquina. 51000-51019 está livre. Só vale aqui: num
+    # servidor de verdade a faixa do prod continua sendo a 50000-50019.
+    #
+    # !override troca a lista inteira. Sem ele o Compose CONCATENA as portas dos
+    # dois arquivos (regra do spec para ports/expose/dns), a faixa antiga
+    # continuaria publicada e o conflito voltaria.
+    ports: !override
+      - '51000-51019:51000-51019/udp'
+      - '7881:7881/tcp'
+
+    # Dois ajustes no config, ambos por sed sobre o livekit.prod.yaml original:
+    #
+    # 1. use_external_ip: false + --node-ip 127.0.0.1 — em produção o SFU anuncia
+    #    o IP público da VPS, que é o que faz a mídia chegar de fora. Aqui o
+    #    navegador está no próprio host e alcança a mídia pelas portas UDP
+    #    publicadas, então o anúncio tem de ser 127.0.0.1. Mesmo motivo do
+    #    --node-ip no compose de dev: sem isto o LiveKit anuncia o IP da LAN (ou
+    #    o público, via hairpin NAT), o ICE não fecha e ninguém se conecta.
+    #
+    # 2. udp_port acompanha a faixa publicada acima — publicar 51000-51019 sem
+    #    mudar o config faria o LiveKit alocar mídia em portas não publicadas.
+    entrypoint:
+      - sh
+      - -c
+      - |
+        printf '%s: %s\n' "$$LIVEKIT_API_KEY" "$$LIVEKIT_API_SECRET" > /etc/livekit/keys.yaml
+        chmod 600 /etc/livekit/keys.yaml
+        sed -e "s/__LIVEKIT_API_KEY__/$$LIVEKIT_API_KEY/" \
+            -e "s/use_external_ip: true/use_external_ip: false/" \
+            -e "s/udp_port: 50000-50019/udp_port: 51000-51019/" \
+            /etc/livekit.template.yaml > /etc/livekit/config.yaml
+        exec /livekit-server --config /etc/livekit/config.yaml --node-ip 127.0.0.1
