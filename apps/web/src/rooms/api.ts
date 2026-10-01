@@ -8,6 +8,8 @@ export type RoomView = {
 export type RoomConnection = {
   token: string;
   wsUrl: string;
+  /** Autoriza reportar telemetria de conexão. O token de observação não traz. */
+  telemetryToken?: string;
 };
 
 async function fail(res: Response): Promise<never> {
