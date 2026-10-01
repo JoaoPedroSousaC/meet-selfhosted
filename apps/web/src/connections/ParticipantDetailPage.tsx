@@ -191,7 +191,11 @@ function Detail({ detail }: { detail: ConnectionDetail }): JSX.Element {
           <div className="rounded-xl border border-dashed border-[#333] bg-[#1a1a1a]/50 p-6 text-center text-sm text-gray-400">
             {detail.samplesExpired
               ? 'As leituras numéricas desta reunião já passaram do prazo de retenção e foram apagadas. A linha do tempo abaixo é permanente.'
-              : 'Ainda não há leituras desta pessoa. A primeira chega cerca de 10 segundos depois de ela entrar.'}
+              : detail.live
+                ? 'Ainda não há leituras desta pessoa. A primeira chega cerca de 10 segundos depois de ela entrar.'
+                : detail.events.length === 0
+                  ? 'Esta pessoa não enviou telemetria nesta reunião.'
+                  : 'Não há leituras desta pessoa nesta reunião.'}
           </div>
         )}
       </section>

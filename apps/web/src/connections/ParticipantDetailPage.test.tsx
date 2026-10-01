@@ -133,6 +133,14 @@ describe('ParticipantDetailPage', () => {
     expect(screen.getByText('microfone: c3po → xpto')).toBeInTheDocument();
   });
 
+  it('diz quando a pessoa não enviou telemetria nenhuma nesta reunião', async () => {
+    respond(200, detail({ samples: [], events: [], samplesExpired: false }));
+    renderPage();
+    expect(
+      await screen.findByText('Esta pessoa não enviou telemetria nesta reunião.'),
+    ).toBeInTheDocument();
+  });
+
   it('diz quando ainda não há leituras', async () => {
     respond(200, detail({ samples: [], samplesExpired: false, live: true, leftAt: null }));
     renderPage();

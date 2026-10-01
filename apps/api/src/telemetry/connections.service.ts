@@ -218,8 +218,14 @@ export class ConnectionsService {
         data: eventFields(e.data),
       })),
       samples: samples.map(toSampleView),
+      // Eventos são permanentes: se houve coleta, há ao menos o client_info.
+      // Sem nenhum, a pessoa nunca reportou (reunião anterior à telemetria,
+      // cliente antigo) — não houve leitura para a retenção apagar.
       samplesExpired:
-        samples.length === 0 && joinedAt !== null && joinedAt < this.retention.cutoff(now),
+        samples.length === 0 &&
+        events.length > 0 &&
+        joinedAt !== null &&
+        joinedAt < this.retention.cutoff(now),
     };
   }
 }

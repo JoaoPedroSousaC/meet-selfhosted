@@ -252,6 +252,37 @@ describe('ConnectionsService.detail', () => {
     expect(detail.live).toBe(true);
   });
 
+  it('não diz que apagou leituras de quem nunca enviou telemetria', async () => {
+    // Reunião anterior à telemetria, ou cliente antigo: só há a presença
+    // registrada pelos webhooks. Não houve leitura nenhuma para apagar.
+    const tenDays = 10 * 24 * 3600;
+    await prisma.meetingSession.create({
+      data: {
+        roomSid: SID,
+        roomName: ROOM,
+        startedAt: ago(tenDays),
+        endedAt: ago(tenDays - 3600),
+        participations: {
+          create: [
+            {
+              identity: 'u-ana',
+              name: 'Ana',
+              participantSid: 'PA_1',
+              joinedAt: ago(tenDays),
+              leftAt: ago(tenDays - 3600),
+            },
+          ],
+        },
+      },
+    });
+
+    const detail = await service.detail(SID, 'u-ana', NOW);
+
+    expect(detail.samples).toEqual([]);
+    expect(detail.events).toEqual([]);
+    expect(detail.samplesExpired).toBe(false);
+  });
+
   it('avisa quando as amostras já passaram da retenção', async () => {
     const tenDays = 10 * 24 * 3600;
     await prisma.meetingSession.create({
