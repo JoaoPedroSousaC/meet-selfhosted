@@ -21,6 +21,7 @@ import type { JwtPayload } from '../auth/session';
 import { ZodValidationPipe } from '../common/zod-validation.pipe';
 import { LivekitService } from '../livekit/livekit.service';
 import { LogService } from '../dashboard/log.service';
+import { TelemetryTokenService } from '../telemetry/telemetry-token.service';
 import { UsersService } from '../users/users.service';
 import { createRoomSchema, type CreateRoomDto } from './dto/create-room.dto';
 import { guestTokenSchema, type GuestTokenDto } from './dto/guest-token.dto';
@@ -33,6 +34,7 @@ export class RoomsController {
     private readonly users: UsersService,
     private readonly livekit: LivekitService,
     private readonly log: LogService,
+    private readonly telemetryTokens: TelemetryTokenService,
   ) {}
 
   @Post()
@@ -74,7 +76,7 @@ export class RoomsController {
   async token(
     @CurrentUser() current: JwtPayload,
     @Param('slug') slug: string,
-  ): Promise<{ token: string; wsUrl: string }> {
+  ): Promise<{ token: string; wsUrl: string; telemetryToken: string }> {
     const room = await this.rooms.findBySlug(slug);
     if (!room) {
       throw new NotFoundException('Sala não encontrada');
@@ -94,7 +96,12 @@ export class RoomsController {
       name: user.name,
       room: room.slug,
     });
-    return { token, wsUrl: this.livekit.wsUrl };
+    const telemetryToken = await this.telemetryTokens.issue({
+      sub: user.id,
+      name: user.name,
+      room: room.slug,
+    });
+    return { token, wsUrl: this.livekit.wsUrl, telemetryToken };
   }
 
   /**
@@ -140,7 +147,7 @@ export class RoomsController {
   async guestToken(
     @Param('slug') slug: string,
     @Body(new ZodValidationPipe(guestTokenSchema)) dto: GuestTokenDto,
-  ): Promise<{ token: string; wsUrl: string }> {
+  ): Promise<{ token: string; wsUrl: string; telemetryToken: string }> {
     const room = await this.rooms.findBySlug(slug);
     if (!room) {
       throw new NotFoundException('Sala não encontrada');
@@ -148,11 +155,19 @@ export class RoomsController {
 
     await this.livekit.createRoom(room.slug, MAX_PARTICIPANTS);
 
+    // Uma identity só, usada nos dois tokens: é ela que liga a telemetria à
+    // presença do convidado na reunião.
+    const identity = createGuestIdentity();
     const token = await this.livekit.issueAccessToken({
-      identity: createGuestIdentity(),
+      identity,
       name: dto.name,
       room: room.slug,
     });
-    return { token, wsUrl: this.livekit.wsUrl };
+    const telemetryToken = await this.telemetryTokens.issue({
+      sub: identity,
+      name: dto.name,
+      room: room.slug,
+    });
+    return { token, wsUrl: this.livekit.wsUrl, telemetryToken };
   }
 }

@@ -31,6 +31,8 @@ export type HistoryParticipation = {
 export type HistoryMeeting = {
   id: string;
   room: string;
+  /** Id da reunião no SFU: liga o histórico ao detalhe de conexão de cada pessoa. */
+  roomSid: string;
   startedAt: string;
   endedAt: string | null;
   durationMinutes: number | null;
@@ -38,7 +40,7 @@ export type HistoryMeeting = {
   participations: HistoryParticipation[];
 };
 
-async function get<T>(path: string): Promise<T> {
+export async function get<T>(path: string): Promise<T> {
   const res = await fetch(path, { credentials: 'include' });
   if (!res.ok) {
     const body = (await res.json().catch(() => null)) as { message?: string } | null;

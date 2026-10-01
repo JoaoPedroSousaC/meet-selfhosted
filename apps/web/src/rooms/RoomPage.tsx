@@ -16,6 +16,7 @@ export function RoomPage(): JSX.Element {
   const [connection, setConnection] = useState<RoomConnection | null>(null);
   const [devices, setDevices] = useState<SelectedDevices | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [joinStartedAt, setJoinStartedAt] = useState<number | null>(null);
 
   // O LiveKitRoom guarda `audio`/`video`/`options` nas dependências do efeito
   // que registra o gatilho de publicação (RoomEvent.SignalConnected). Objetos
@@ -45,6 +46,7 @@ export function RoomPage(): JSX.Element {
 
   async function join(chosen: SelectedDevices): Promise<void> {
     setError(null);
+    setJoinStartedAt(Date.now());
     try {
       // O convidado já obteve o token ao se identificar; quem tem conta o pede
       // agora, com a identity vinda da sessão.
@@ -100,7 +102,12 @@ export function RoomPage(): JSX.Element {
       // vh, e o rodapé com os controles nascia abaixo da dobra.
       className="flex h-[100dvh] flex-col overflow-hidden bg-[#202124]"
     >
-      <RoomInner slug={slug} onLeave={() => navigate('/')} />
+      <RoomInner
+        slug={slug}
+        onLeave={() => navigate('/')}
+        telemetryToken={connection.telemetryToken}
+        joinStartedAt={joinStartedAt}
+      />
 
       <RoomAudioRenderer />
     </LiveKitRoom>

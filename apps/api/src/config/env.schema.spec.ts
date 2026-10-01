@@ -26,6 +26,21 @@ describe('validateEnv', () => {
     expect(() => validateEnv(withoutDatabase)).toThrow(/DATABASE_URL/);
   });
 
+  it('guarda as amostras de telemetria por 5 dias quando nada é dito', () => {
+    expect(validateEnv(valid).TELEMETRY_SAMPLE_RETENTION_DAYS).toBe(5);
+  });
+
+  it('aceita outra retenção e converte para número', () => {
+    const env = validateEnv({ ...valid, TELEMETRY_SAMPLE_RETENTION_DAYS: '30' });
+    expect(env.TELEMETRY_SAMPLE_RETENTION_DAYS).toBe(30);
+  });
+
+  it('rejeita retenção zero', () => {
+    expect(() => validateEnv({ ...valid, TELEMETRY_SAMPLE_RETENTION_DAYS: '0' })).toThrow(
+      /TELEMETRY_SAMPLE_RETENTION_DAYS/,
+    );
+  });
+
   it('rejeita LIVEKIT_API_SECRET com menos de 32 caracteres', () => {
     expect(() => validateEnv({ ...valid, LIVEKIT_API_SECRET: 'curto' })).toThrow(
       /LIVEKIT_API_SECRET/,

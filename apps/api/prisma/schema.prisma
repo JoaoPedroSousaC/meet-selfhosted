@@ -109,3 +109,54 @@ model Participation {
   @@index([identity])
   @@index([leftAt])
 }
+
+/// Telemetria: o que aconteceu com a conexão e os aparelhos de um participante.
+/// Append-only, como o RoomEvent. Nunca atualizado, nunca apagado.
+model ParticipantEvent {
+  /// Gerado no navegador: reenviar o mesmo lote não duplica.
+  id             String   @id
+  roomName       String
+  roomSid        String
+  participantSid String
+  identity       String
+  name           String
+  type           String
+  data           Json
+  /// Horário do navegador, já corrigido para o relógio do servidor.
+  occurredAt     DateTime
+  receivedAt     DateTime @default(now())
+
+  @@index([roomSid, identity, occurredAt])
+}
+
+/// Telemetria: leitura numérica a cada 10 s. Apagada após a retenção.
+model ParticipantSample {
+  id                String   @id
+  roomName          String
+  roomSid           String
+  participantSid    String
+  identity          String
+  at                DateTime
+  quality           String?
+  rttMs             Int?
+  availableOutKbps  Int?
+  sendKbps          Int?
+  recvKbps          Int?
+  upLossPct         Float?
+  downLossPct       Float?
+  jitterMs          Int?
+  micLevel          Float?
+  audioConcealedPct Float?
+  camWidth          Int?
+  camHeight         Int?
+  camFps            Int?
+  limitation        String?
+  screenWidth       Int?
+  screenHeight      Int?
+  screenFps         Int?
+  freezeCount       Int?
+  freezeMs          Int?
+
+  @@index([roomSid, identity, at])
+  @@index([at])
+}

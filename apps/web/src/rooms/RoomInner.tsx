@@ -6,11 +6,15 @@ import { VideoGrid } from './VideoGrid';
 import { PeoplePanel } from './PeoplePanel';
 import { MessagePreview, type PreviewMessage } from './MessagePreview';
 import { useParticipantSounds } from './useParticipantSounds';
+import { useTelemetry } from '../telemetry/useTelemetry';
 import type { Layout } from './layout';
 
 type Props = {
   slug: string;
   onLeave: () => void;
+  telemetryToken?: string;
+  /** `Date.now()` do clique em "Entrar na sala": mede quanto levou para conectar. */
+  joinStartedAt: number | null;
 };
 
 type SidePanel = 'none' | 'chat' | 'people';
@@ -19,9 +23,10 @@ type SidePanel = 'none' | 'chat' | 'people';
  * Toda a UI de dentro da reunião. Vive separada da RoomPage porque os hooks do
  * LiveKit (chat, participantes) só funcionam dentro do LiveKitRoom.
  */
-export function RoomInner({ slug, onLeave }: Props): JSX.Element {
+export function RoomInner({ slug, onLeave, telemetryToken, joinStartedAt }: Props): JSX.Element {
   const { chatMessages, send, isSending } = useChat();
   useParticipantSounds();
+  useTelemetry(telemetryToken, joinStartedAt);
 
   const [panel, setPanel] = useState<SidePanel>('none');
   const [layout, setLayout] = useState<Layout>('auto');

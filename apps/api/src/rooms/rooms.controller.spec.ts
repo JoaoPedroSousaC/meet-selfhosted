@@ -9,8 +9,11 @@ import { UsersService } from '../users/users.service';
 import { LivekitService } from '../livekit/livekit.service';
 import { SESSION_COOKIE } from '../auth/session';
 import { LogService } from '../dashboard/log.service';
+import { TelemetryTokenService } from '../telemetry/telemetry-token.service';
 
 const SECRET = 'segredo-de-teste-com-mais-de-32-caracteres';
+
+const telemetryTokens = { issue: jest.fn().mockResolvedValue('jwt-de-telemetria') };
 
 describe('RoomsController', () => {
   let app: INestApplication;
@@ -33,6 +36,7 @@ describe('RoomsController', () => {
         { provide: UsersService, useValue: users },
         { provide: LivekitService, useValue: livekit },
         { provide: LogService, useValue: { recordObservation: jest.fn() } },
+        { provide: TelemetryTokenService, useValue: telemetryTokens },
       ],
     }).compile();
     app = moduleRef.createNestApplication();
@@ -111,6 +115,7 @@ describe('POST /rooms/:slug/token', () => {
         { provide: UsersService, useValue: users },
         { provide: LivekitService, useValue: livekit },
         { provide: LogService, useValue: { recordObservation: jest.fn() } },
+        { provide: TelemetryTokenService, useValue: telemetryTokens },
       ],
     }).compile();
     app = moduleRef.createNestApplication();
@@ -154,7 +159,11 @@ describe('POST /rooms/:slug/token', () => {
       .set('Cookie', session())
       .expect(200);
 
-    expect(res.body).toEqual({ token: 'jwt-do-livekit', wsUrl: 'ws://localhost:7880' });
+    expect(res.body).toEqual({
+      token: 'jwt-do-livekit',
+      wsUrl: 'ws://localhost:7880',
+      telemetryToken: 'jwt-de-telemetria',
+    });
     expect(JSON.stringify(res.body)).not.toContain('devsecret');
 
     // A identity é o id do usuário, nunca um nome digitado: é o que torna o
@@ -177,6 +186,24 @@ describe('POST /rooms/:slug/token', () => {
       .expect(200);
 
     expect(livekit.createRoom).toHaveBeenCalledWith('abc-defg-hij', 25);
+  });
+
+  it('emite o token de telemetria para a mesma identity e sala', async () => {
+    rooms.findBySlug.mockResolvedValue({ id: 'r1', slug: 'abc-defg-hij', name: 'Daily' });
+    users.findSafeById.mockResolvedValue({ id: 'u1', name: 'João', email: 'a@b.c', role: 'USER' });
+    livekit.issueAccessToken.mockResolvedValue('jwt');
+    telemetryTokens.issue.mockClear();
+
+    await request(app.getHttpServer())
+      .post('/rooms/abc-defg-hij/token')
+      .set('Cookie', session())
+      .expect(200);
+
+    expect(telemetryTokens.issue).toHaveBeenCalledWith({
+      sub: 'u1',
+      name: 'João',
+      room: 'abc-defg-hij',
+    });
   });
 });
 
@@ -202,6 +229,7 @@ describe('POST /rooms/:slug/guest-token', () => {
         { provide: UsersService, useValue: users },
         { provide: LivekitService, useValue: livekit },
         { provide: LogService, useValue: { recordObservation: jest.fn() } },
+        { provide: TelemetryTokenService, useValue: telemetryTokens },
       ],
     }).compile();
     app = moduleRef.createNestApplication();
@@ -222,7 +250,31 @@ describe('POST /rooms/:slug/guest-token', () => {
       .send({ name: 'Visitante' })
       .expect(200);
 
-    expect(res.body).toEqual({ token: 'jwt-de-convidado', wsUrl: 'ws://localhost:7880' });
+    expect(res.body).toEqual({
+      token: 'jwt-de-convidado',
+      wsUrl: 'ws://localhost:7880',
+      telemetryToken: 'jwt-de-telemetria',
+    });
+  });
+
+  it('o token de telemetria leva a mesma identity do token do LiveKit', async () => {
+    // Identities diferentes fariam a telemetria do convidado não casar com a
+    // presença dele na reunião.
+    rooms.findBySlug.mockResolvedValue({ id: 'r1', slug: 'abc-defg-hij', name: 'Daily' });
+    livekit.issueAccessToken.mockResolvedValue('jwt');
+    telemetryTokens.issue.mockClear();
+
+    await request(app.getHttpServer())
+      .post('/rooms/abc-defg-hij/guest-token')
+      .send({ name: 'Visitante' })
+      .expect(200);
+
+    const livekitArgs = livekit.issueAccessToken.mock.calls[0]?.[0] as { identity: string };
+    expect(telemetryTokens.issue).toHaveBeenCalledWith({
+      sub: livekitArgs.identity,
+      name: 'Visitante',
+      room: 'abc-defg-hij',
+    });
   });
 
   it('marca a identity com o prefixo de convidado', async () => {
@@ -290,6 +342,7 @@ describe('POST /rooms/:slug/watch-token', () => {
     rooms.findBySlug.mockReset();
     users.findSafeById.mockReset();
     livekit.issueWatchToken.mockReset();
+    telemetryTokens.issue.mockClear();
     const moduleRef = await Test.createTestingModule({
       imports: [JwtModule.register({ secret: SECRET })],
       controllers: [RoomsController],
@@ -298,6 +351,7 @@ describe('POST /rooms/:slug/watch-token', () => {
         { provide: UsersService, useValue: users },
         { provide: LivekitService, useValue: livekit },
         { provide: LogService, useValue: { recordObservation: jest.fn() } },
+        { provide: TelemetryTokenService, useValue: telemetryTokens },
       ],
     }).compile();
     app = moduleRef.createNestApplication();
@@ -344,6 +398,8 @@ describe('POST /rooms/:slug/watch-token', () => {
       .expect(200);
 
     expect(res.body).toEqual({ token: 'jwt-de-observador', wsUrl: 'ws://localhost:7880' });
+    // O observador não é participante: não reporta telemetria.
+    expect(telemetryTokens.issue).not.toHaveBeenCalled();
     expect(livekit.issueWatchToken).toHaveBeenCalledWith({
       identity: 'observer:u1',
       name: 'Fiscal',
@@ -383,6 +439,7 @@ describe('DELETE /rooms/:slug', () => {
         { provide: UsersService, useValue: users },
         { provide: LivekitService, useValue: livekit },
         { provide: LogService, useValue: { recordObservation: jest.fn() } },
+        { provide: TelemetryTokenService, useValue: telemetryTokens },
       ],
     }).compile();
     app = moduleRef.createNestApplication();

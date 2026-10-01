@@ -87,8 +87,9 @@ export class LivekitService {
     return at.toJwt();
   }
 
-  listRooms(): Promise<Room[]> {
-    return this.client.listRooms();
+  /** Sem nomes, lista todas as salas ativas. */
+  listRooms(names?: string[]): Promise<Room[]> {
+    return this.client.listRooms(names);
   }
 
   async isReachable(): Promise<boolean> {

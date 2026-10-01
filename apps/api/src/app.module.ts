@@ -7,6 +7,7 @@ import { LivekitModule } from './livekit/livekit.module';
 import { DashboardModule } from './dashboard/dashboard.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { RoomsModule } from './rooms/rooms.module';
+import { TelemetryModule } from './telemetry/telemetry.module';
 import { UsersModule } from './users/users.module';
 
 @Module({
@@ -18,6 +19,7 @@ import { UsersModule } from './users/users.module';
     AuthModule,
     RoomsModule,
     DashboardModule,
+    TelemetryModule,
   ],
   controllers: [HealthController],
 })

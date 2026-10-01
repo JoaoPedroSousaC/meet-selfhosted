@@ -9,6 +9,7 @@ import {
   type HistoryMeeting,
   type LiveRoom,
 } from './api';
+import { detailPath } from '../connections/api';
 
 const POLL_INTERVAL_MS = 5000;
 
@@ -43,7 +44,7 @@ function Indicator({
   );
 }
 
-function NameWithOrigin({ person }: { person: { name: string; isGuest: boolean } }): JSX.Element {
+export function NameWithOrigin({ person }: { person: { name: string; isGuest: boolean } }): JSX.Element {
   return (
     <span className="flex items-center gap-1.5">
       <span className="text-[#e8eaed]">{person.name}</span>
@@ -99,10 +100,16 @@ function LiveRow({ person }: { person: LivePerson }): JSX.Element {
   );
 }
 
-function HistoryRow({ p }: { p: HistoryParticipation }): JSX.Element {
+function HistoryRow({ p, roomSid }: { p: HistoryParticipation; roomSid: string }): JSX.Element {
   return (
     <li className="flex items-center justify-between py-1.5 text-sm">
-      <NameWithOrigin person={p} />
+      <Link
+        to={detailPath(roomSid, p.identity)}
+        title="Ver a conexão e os aparelhos desta pessoa nesta reunião"
+        className="rounded hover:underline focus-visible:ring-2 focus-visible:ring-[#8ab4f8] focus-visible:outline-none"
+      >
+        <NameWithOrigin person={p} />
+      </Link>
       <span className="flex items-center gap-2 text-[#9aa0a6]">
         <span>
           {time(p.joinedAt)}–{p.leftAt ? time(p.leftAt) : '…'}
@@ -179,7 +186,7 @@ function HistoryCard({ meeting }: { meeting: HistoryMeeting }): JSX.Element {
       </header>
       <ul className="divide-y divide-[#333]">
         {meeting.participations.map((p) => (
-          <HistoryRow key={`${p.identity}-${p.joinedAt}`} p={p} />
+          <HistoryRow key={`${p.identity}-${p.joinedAt}`} p={p} roomSid={meeting.roomSid} />
         ))}
       </ul>
     </article>
