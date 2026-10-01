@@ -79,6 +79,12 @@ export function summarizeEvents(events: StoredEvent[]): EventSummary {
         break;
       case 'client_info':
         summary.client = data;
+        // Entrada nova: o que estava pendente da sessão anterior (um
+        // "reconectando" que nunca voltou) não vale mais.
+        summary.lastConnectivity = null;
+        break;
+      case 'disconnected':
+        summary.lastConnectivity = null;
         break;
       case 'quality_changed':
         summary.lastQuality = text(data['quality']);

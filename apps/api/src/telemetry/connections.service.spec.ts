@@ -117,6 +117,17 @@ describe('ConnectionsService.live', () => {
     expect(ana?.sample).not.toHaveProperty('id');
   });
 
+  it('quem recarregou depois de uma queda volta a aparecer como boa', async () => {
+    inTheRoom('u-ana');
+    await event('u-ana', 'reconnecting', {}, 90);
+    await event('u-ana', 'disconnected', { reason: 'SIGNAL_CLOSE' }, 60);
+    await event('u-ana', 'client_info', { browser: 'Chrome 126' }, 30);
+    await sample('u-ana', 5, { quality: 'good' });
+
+    const [room] = await service.live(NOW);
+    expect(room?.people[0]).toMatchObject({ status: 'boa', drops: 1 });
+  });
+
   it('marca sem-telemetria quem está na sala e nunca reportou', async () => {
     inTheRoom('u-bruno');
     const [room] = await service.live(NOW);

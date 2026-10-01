@@ -49,6 +49,18 @@ describe('summarizeEvents', () => {
     expect(summary.lastConnectivity).toBe('reconnecting');
   });
 
+  it('uma nova entrada encerra a queda anterior', () => {
+    // A reconexão falhou, o SDK desistiu e a pessoa recarregou a página: a
+    // sessão nova não pode herdar o "reconectando" da antiga.
+    const summary = summarizeEvents([
+      event('reconnecting', {}, 0),
+      event('disconnected', { reason: 'SIGNAL_CLOSE' }, 30),
+      event('client_info', { browser: 'Chrome 126' }, 40),
+    ]);
+    expect(summary.lastConnectivity).toBeNull();
+    expect(summary.drops).toBe(1);
+  });
+
   it('guarda o caminho, a qualidade e o ambiente mais recentes', () => {
     const summary = summarizeEvents([
       event('client_info', { browser: 'Chrome 126', os: 'macOS', mobile: false }, 0),
