@@ -34,7 +34,7 @@ export function useTelemetry(token: string | undefined, joinStartedAt: number | 
     const queue = new TelemetryQueue(async (items, { keepalive }) => {
       // Com a página fechando não dá tempo de esperar nada: vai com os ids em mãos.
       if (!keepalive) await refreshIds();
-      if (!ids.roomSid || !ids.participantSid) return 'retry';
+      if (!ids.roomSid || !ids.participantSid) return 'wait';
       return sendTelemetry(
         token,
         { sentAt: new Date().toISOString(), ...ids, ...items },

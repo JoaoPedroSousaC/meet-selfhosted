@@ -9,9 +9,11 @@ import {
  * - `ok`: gravado.
  * - `drop`: o servidor recusou este lote; reenviar não muda nada.
  * - `retry`: não chegou (rede, servidor fora, limite de lotes).
+ * - `wait`: ainda não há para onde mandar (a sala está conectando). Não é
+ *   falha: o próximo tick tenta de novo, sem espera acumulada.
  * - `stop`: o token não vale mais; não há por que continuar coletando.
  */
-export type SendResult = 'ok' | 'drop' | 'retry' | 'stop';
+export type SendResult = 'ok' | 'drop' | 'retry' | 'wait' | 'stop';
 
 export type Outgoing = { events: TelemetryEvent[]; samples: TelemetrySample[] };
 
@@ -82,6 +84,7 @@ export class TelemetryQueue {
           result = 'retry';
         }
 
+        if (result === 'wait') return;
         if (result === 'retry') {
           this.failures += 1;
           this.skip = Math.min(2 ** (this.failures - 1), MAX_SKIPPED_TICKS);

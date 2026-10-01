@@ -270,7 +270,8 @@ export function startCollector(room: Room, sink: CollectorSink, options: Collect
   let path: TelemetryPath | null = null;
 
   const sampleNow = async (): Promise<void> => {
-    if (stopped) return;
+    // Antes de conectar não há o que medir: a amostra sairia vazia.
+    if (stopped || room.state !== ConnectionState.Connected) return;
     try {
       const snapshot = await takeSnapshot(room, now());
       if (stopped) return;
@@ -303,12 +304,6 @@ export function startCollector(room: Room, sink: CollectorSink, options: Collect
 
   // --- início ---------------------------------------------------------------
 
-  safely(() => {
-    for (const pending of drainMediaErrors()) {
-      emit('media_error', { kind: pending.kind, error: pending.error, message: null }, pending.at);
-    }
-  })();
-
   let announced = false;
   const announce = safely(() => {
     if (announced) return;
@@ -317,7 +312,15 @@ export function startCollector(room: Room, sink: CollectorSink, options: Collect
       ...describeClient(),
       connectMs: options.joinStartedAt === null ? null : Math.max(0, now() - options.joinStartedAt),
     });
+    // Os erros da pré-sala só saem daqui com a conexão feita: um coletor
+    // desmontado antes disso (o StrictMode faz isso em desenvolvimento) não
+    // os leva para uma fila que vai ser descartada.
+    for (const pending of drainMediaErrors()) {
+      emit('media_error', { kind: pending.kind, error: pending.error, message: null }, pending.at);
+    }
     syncDevices();
+    // Manda já: esperar a primeira amostra deixava a pessoa 10 s sem aparecer.
+    void sink.flush();
   });
   subscribe(RoomEvent.Connected, announce);
   // A conexão pode ter ficado pronta antes de o coletor começar.

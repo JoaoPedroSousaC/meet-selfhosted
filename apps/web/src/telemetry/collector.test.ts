@@ -149,6 +149,50 @@ describe('startCollector', () => {
     expect(dataOf(sink, 'client_info')).toHaveLength(1);
   });
 
+  it('envia assim que conecta, sem esperar a primeira amostra', () => {
+    const room = fakeRoom();
+    room.state = 'connecting';
+    const sink = fakeSink();
+    start(room, sink);
+    expect(sink.flush).not.toHaveBeenCalled();
+
+    room.emit(RoomEvent.Connected);
+    expect(sink.flush).toHaveBeenCalledTimes(1);
+  });
+
+  it('não tira amostra antes de conectar', async () => {
+    // Antes da conexão não há o que medir: a amostra sairia vazia e com um
+    // horário anterior à entrada.
+    const room = fakeRoom();
+    room.state = 'connecting';
+    const sink = fakeSink();
+    start(room, sink);
+
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(sink.samples).toHaveLength(0);
+
+    room.state = 'connected';
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(sink.samples).toHaveLength(1);
+  });
+
+  it('entrega os erros da pré-sala só quando conecta', () => {
+    // Montado e desmontado antes de conectar (o StrictMode faz isso em
+    // desenvolvimento), o coletor não pode levar os erros consigo.
+    reportMediaError('camera', Object.assign(new Error('x'), { name: 'NotAllowedError' }));
+    const room = fakeRoom();
+    room.state = 'connecting';
+
+    const first = fakeSink();
+    start(room, first)();
+    expect(dataOf(first, 'media_error')).toHaveLength(0);
+
+    const second = fakeSink();
+    start(room, second);
+    room.emit(RoomEvent.Connected);
+    expect(dataOf(second, 'media_error')).toHaveLength(1);
+  });
+
   it('registra a mudança de qualidade só da própria pessoa', () => {
     const room = fakeRoom();
     const sink = fakeSink();
