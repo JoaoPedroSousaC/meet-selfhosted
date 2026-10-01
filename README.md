@@ -63,6 +63,23 @@ docker compose -f docker-compose.prod.yml --env-file .env up -d --build
 ```
 Acesse `https://seu-dominio`. O login só funciona via HTTPS.
 
+## Conexões (painel do admin)
+
+O item **Conexões** da barra lateral mostra, para quem está em reunião agora, a
+saúde da conexão (boa, instável, caiu), latência, perda, banda e os aparelhos em
+uso. Clicando numa pessoa abre a linha do tempo dela naquela reunião — quedas,
+reconexões, trocas de microfone/câmera/saída de som — e os gráficos ao longo do
+tempo. O mesmo detalhe é alcançado pelo **Histórico** do Painel, clicando no
+nome de um participante.
+
+Os dados vêm do navegador de cada participante, que reporta a cada 10 segundos.
+Quem está na sala mas parou de reportar há mais de 30 segundos aparece como
+**Caiu**.
+
+Os eventos (quedas, trocas de aparelho) ficam guardados para sempre. As leituras
+numéricas (as que alimentam os gráficos) são apagadas depois de
+`TELEMETRY_SAMPLE_RETENTION_DAYS` dias — o padrão é 5.
+
 ## Monitoramento (Opcional)
 
 É possível subir uma stack extra com Prometheus e Grafana. Defina a `GRAFANA_ADMIN_PASSWORD` no seu `infra/.env` e execute:
