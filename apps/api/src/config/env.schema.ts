@@ -11,6 +11,10 @@ export const envSchema = z.object({
   LIVEKIT_API_SECRET: z.string().min(32, 'LIVEKIT_API_SECRET precisa ter ao menos 32 caracteres'),
   JWT_SECRET: z.string().min(32, 'JWT_SECRET precisa ter ao menos 32 caracteres'),
   SESSION_TTL_HOURS: z.coerce.number().int().positive().default(12),
+  // Por quantos dias as amostras numéricas da telemetria ficam no banco. Os
+  // eventos (quedas, trocas de aparelho) não entram nesta conta: são poucos e
+  // ficam para sempre.
+  TELEMETRY_SAMPLE_RETENTION_DAYS: z.coerce.number().int().positive().default(5),
   PORT: z.coerce.number().int().positive().default(3000),
 });
 
