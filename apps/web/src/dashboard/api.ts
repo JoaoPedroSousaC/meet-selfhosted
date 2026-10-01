@@ -31,6 +31,8 @@ export type HistoryParticipation = {
 export type HistoryMeeting = {
   id: string;
   room: string;
+  /** Id da reunião no SFU: liga o histórico ao detalhe de conexão de cada pessoa. */
+  roomSid: string;
   startedAt: string;
   endedAt: string | null;
   durationMinutes: number | null;

@@ -8,6 +8,7 @@ import { ObservationMode } from './rooms/ObservationMode';
 import { createRoom, listRooms, removeRoom, type RoomView } from './rooms/api';
 import { DashboardPage } from './dashboard/DashboardPage';
 import { ConnectionsPage } from './connections/ConnectionsPage';
+import { ParticipantDetailPage } from './connections/ParticipantDetailPage';
 
 export function SidebarLayout({ children }: { children: ReactNode }): JSX.Element {
   const { user, logout } = useAuth();
@@ -183,6 +184,14 @@ function Content(): JSX.Element {
         element={
           <RequireSession>
             <ConnectionsPage />
+          </RequireSession>
+        }
+      />
+      <Route
+        path="/connections/:roomSid/:identity"
+        element={
+          <RequireSession>
+            <ParticipantDetailPage />
           </RequireSession>
         }
       />

@@ -1,7 +1,17 @@
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { ReactNode } from 'react';
 import { DashboardPage } from './DashboardPage';
+
+vi.mock('../auth/AuthContext', () => ({
+  useAuth: () => ({
+    user: { id: 'admin', name: 'Admin', role: 'ADMIN' },
+    loading: false,
+    logout: vi.fn(),
+  }),
+  AuthProvider: ({ children }: { children: ReactNode }) => children,
+}));
 
 function mockFetch(rooms: unknown, history: unknown): void {
   vi.stubGlobal(
@@ -100,6 +110,7 @@ describe('DashboardPage', () => {
         {
           id: 's1',
           room: 'abc-defg-hij',
+          roomSid: 'RM_hist',
           startedAt: '2026-08-30T12:00:00.000Z',
           endedAt: '2026-08-30T13:08:00.000Z',
           durationMinutes: 68,
@@ -137,6 +148,7 @@ describe('DashboardPage', () => {
         {
           id: 's1',
           room: 'abc-defg-hij',
+          roomSid: 'RM_hist',
           startedAt: '2026-08-30T12:00:00.000Z',
           endedAt: '2026-08-30T13:00:00.000Z',
           durationMinutes: 60,
@@ -161,5 +173,43 @@ describe('DashboardPage', () => {
       </MemoryRouter>,
     );
     expect(await screen.findByTitle(/saída inferida/i)).toBeInTheDocument();
+  });
+
+  it('no histórico, o nome leva ao detalhe de conexão da pessoa naquela reunião', async () => {
+    mockFetch(
+      [],
+      [
+        {
+          id: 's1',
+          room: 'abc-defg-hij',
+          roomSid: 'RM_hist',
+          startedAt: '2026-08-30T12:00:00.000Z',
+          endedAt: '2026-08-30T13:00:00.000Z',
+          durationMinutes: 60,
+          peakParticipants: 1,
+          participations: [
+            {
+              identity: 'guest:x',
+              name: 'Visitante',
+              isGuest: true,
+              joinedAt: '2026-08-30T12:00:00.000Z',
+              leftAt: '2026-08-30T13:00:00.000Z',
+              durationMinutes: 60,
+              closedBy: 'OBSERVED',
+            },
+          ],
+        },
+      ],
+    );
+    render(
+      <MemoryRouter>
+        <DashboardPage />
+      </MemoryRouter>,
+    );
+
+    expect(await screen.findByRole('link', { name: /Visitante/ })).toHaveAttribute(
+      'href',
+      '/connections/RM_hist/guest%3Ax',
+    );
   });
 });
