@@ -4,6 +4,7 @@ import { SidebarLayout } from '../App';
 import { NameWithOrigin } from '../dashboard/DashboardPage';
 import {
   detailPath,
+  meetingPath,
   fetchLiveConnections,
   type LiveConnection,
   type LiveConnectionRoom,
@@ -98,7 +99,15 @@ function RoomCard({ room, now }: { room: LiveConnectionRoom; now: number }): JSX
   return (
     <article className="rounded-xl border border-[#333] bg-[#1a1a1a] p-5">
       <header className="mb-3 flex flex-wrap items-baseline justify-between gap-3">
-        <h2 className="font-mono text-[#e8eaed]">{room.name}</h2>
+        <h2 className="font-mono text-[#e8eaed]">
+          <Link
+            to={meetingPath(room.sid)}
+            title="Ver a reunião inteira"
+            className="rounded hover:underline focus-visible:ring-2 focus-visible:ring-[#8ab4f8] focus-visible:outline-none"
+          >
+            {room.name}
+          </Link>
+        </h2>
         <span className="text-sm text-gray-400">
           {`${room.people.length} ${room.people.length === 1 ? 'pessoa' : 'pessoas'}`}
         </span>

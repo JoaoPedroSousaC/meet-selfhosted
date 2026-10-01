@@ -212,4 +212,32 @@ describe('DashboardPage', () => {
       '/connections/RM_hist/guest%3Ax',
     );
   });
+
+  it('no histórico, o nome da sala leva à reunião inteira', async () => {
+    mockFetch(
+      [],
+      [
+        {
+          id: 's1',
+          room: 'abc-defg-hij',
+          roomSid: 'RM_hist',
+          startedAt: '2026-08-30T12:00:00.000Z',
+          endedAt: '2026-08-30T13:00:00.000Z',
+          durationMinutes: 60,
+          peakParticipants: 1,
+          participations: [],
+        },
+      ],
+    );
+    render(
+      <MemoryRouter>
+        <DashboardPage />
+      </MemoryRouter>,
+    );
+
+    expect(await screen.findByRole('link', { name: 'abc-defg-hij' })).toHaveAttribute(
+      'href',
+      '/meetings/RM_hist',
+    );
+  });
 });

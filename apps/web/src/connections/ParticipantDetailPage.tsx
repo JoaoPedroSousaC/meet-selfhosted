@@ -2,7 +2,12 @@ import { useEffect, useState, type JSX } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { SidebarLayout } from '../App';
 import { NameWithOrigin } from '../dashboard/DashboardPage';
-import { fetchConnectionDetail, type ConnectionDetail, type SampleView } from './api';
+import {
+  fetchConnectionDetail,
+  meetingPath,
+  type ConnectionDetail,
+  type SampleView,
+} from './api';
 import {
   PATH_LABEL,
   clientLabel,
@@ -155,6 +160,12 @@ function Detail({ detail }: { detail: ConnectionDetail }): JSX.Element {
         <h1 className="text-3xl font-medium text-[#e8eaed]">
           <NameWithOrigin person={detail} />
         </h1>
+        <Link
+          to={meetingPath(detail.roomSid)}
+          className="inline-block text-sm text-[#8ab4f8] rounded hover:underline focus-visible:ring-2 focus-visible:ring-[#8ab4f8] focus-visible:outline-none"
+        >
+          Ver a reunião inteira
+        </Link>
         <dl className="grid grid-cols-2 gap-x-6 gap-y-3 md:grid-cols-4">
           <Fact label="Reunião" value={detail.roomName} />
           <Fact label="Presença" value={presence} />

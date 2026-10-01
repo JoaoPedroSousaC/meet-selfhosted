@@ -54,6 +54,35 @@ export type ConnectionDetail = {
   samplesExpired: boolean;
 };
 
+export type IntervalView = { from: string; to: string };
+
+export type MeetingLane = {
+  identity: string;
+  name: string;
+  isGuest: boolean;
+  presence: IntervalView[];
+  drops: IntervalView[];
+  unstable: IntervalView[];
+};
+
+export type MeetingIncident = {
+  kind: 'coletiva' | 'individual';
+  from: string;
+  to: string;
+  people: Array<{ identity: string; name: string }>;
+  present: number;
+};
+
+export type MeetingTimeline = {
+  roomName: string;
+  roomSid: string;
+  startedAt: string;
+  endedAt: string | null;
+  live: boolean;
+  lanes: MeetingLane[];
+  incidents: MeetingIncident[];
+};
+
 export function fetchLiveConnections(): Promise<LiveConnectionRoom[]> {
   return get<LiveConnectionRoom[]>('/api/admin/connections');
 }
@@ -69,4 +98,13 @@ export function fetchConnectionDetail(roomSid: string, identity: string): Promis
 /** A rota da tela de detalhe no web. */
 export function detailPath(roomSid: string, identity: string): string {
   return `/connections/${encodeURIComponent(roomSid)}/${encodeURIComponent(identity)}`;
+}
+
+export function fetchMeeting(roomSid: string): Promise<MeetingTimeline> {
+  return get<MeetingTimeline>(`/api/admin/connections/${encodeURIComponent(roomSid)}`);
+}
+
+/** A rota da visão da reunião inteira no web. */
+export function meetingPath(roomSid: string): string {
+  return `/meetings/${encodeURIComponent(roomSid)}`;
 }

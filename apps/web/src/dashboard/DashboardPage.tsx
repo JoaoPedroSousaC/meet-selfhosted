@@ -9,7 +9,7 @@ import {
   type HistoryMeeting,
   type LiveRoom,
 } from './api';
-import { detailPath } from '../connections/api';
+import { detailPath, meetingPath } from '../connections/api';
 
 const POLL_INTERVAL_MS = 5000;
 
@@ -177,7 +177,15 @@ function HistoryCard({ meeting }: { meeting: HistoryMeeting }): JSX.Element {
   return (
     <article className="rounded-xl border border-[#333] bg-[#1a1a1a] p-5 transition hover:border-[#555]">
       <header className="mb-4 flex flex-wrap items-baseline justify-between gap-3 border-b border-[#333] pb-4">
-        <h3 className="font-mono text-[#e8eaed]">{meeting.room}</h3>
+        <h3 className="font-mono text-[#e8eaed]">
+          <Link
+            to={meetingPath(meeting.roomSid)}
+            title="Ver a reunião inteira: quem caiu, quando, e se foi todo mundo junto"
+            className="rounded hover:underline focus-visible:ring-2 focus-visible:ring-[#8ab4f8] focus-visible:outline-none"
+          >
+            {meeting.room}
+          </Link>
+        </h3>
         <span className="flex gap-2 text-sm text-gray-400">
           <span>{dateAndTime(meeting.startedAt)}</span>
           {meeting.durationMinutes !== null && <span>{`${meeting.durationMinutes} min`}</span>}
