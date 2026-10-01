@@ -1,7 +1,6 @@
 import { useEffect, useState, type JSX } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { SidebarLayout } from '../App';
-import { NameWithOrigin } from '../dashboard/DashboardPage';
 import {
   detailPath,
   fetchMeeting,
@@ -110,9 +109,20 @@ function LaneRow({
     <li aria-label={lane.name} className="flex items-center gap-3">
       <Link
         to={detailPath(roomSid, lane.identity)}
-        className="w-36 shrink-0 truncate rounded text-sm hover:underline focus-visible:ring-2 focus-visible:ring-[#8ab4f8] focus-visible:outline-none"
+        title={lane.name}
+        className="flex w-36 shrink-0 items-center gap-1.5 rounded text-sm hover:underline focus-visible:ring-2 focus-visible:ring-[#8ab4f8] focus-visible:outline-none"
       >
-        <NameWithOrigin person={lane} />
+        {/* Na coluna estreita só o nome trunca: a etiqueta de convidado é o
+            que diz que o nome não foi verificado, e não pode sumir. */}
+        <span className="min-w-0 truncate text-[#e8eaed]">{lane.name}</span>
+        {lane.isGuest && (
+          <span
+            title="convidado — nome não verificado"
+            className="shrink-0 rounded bg-[#5f4b1f] px-1.5 text-[10px] font-medium text-[#fdd663]"
+          >
+            convidado
+          </span>
+        )}
       </Link>
       <div className="relative h-6 flex-1">
         {lane.presence.map((p) => (
