@@ -72,6 +72,14 @@ reconexões, trocas de microfone/câmera/saída de som — e os gráficos ao lon
 tempo. O mesmo detalhe é alcançado pelo **Histórico** do Painel, clicando no
 nome de um participante.
 
+Clicando no nome da sala (em Conexões ou no Histórico) abre a **reunião
+inteira**: todos os participantes no mesmo eixo de tempo, com quedas e
+instabilidade marcadas. Quando caem ao menos 2 pessoas e ao menos metade da sala
+num intervalo de 60 segundos, a tela aponta uma **queda coletiva** — sinal de
+problema no servidor ou na rede dele, não na internet de cada um — e o horário
+para conferir no Grafana. A troca de rede (Wi-Fi ↔ celular, rede mais lenta)
+também entra na linha do tempo, nos navegadores que informam isso (Chrome e Edge).
+
 Os dados vêm do navegador de cada participante, que reporta a cada 10 segundos.
 Quem está na sala mas parou de reportar há mais de 30 segundos aparece como
 **Caiu**.
