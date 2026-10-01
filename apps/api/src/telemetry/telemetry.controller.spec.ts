@@ -104,6 +104,23 @@ describe('TelemetryController', () => {
     expect(telemetry.ingest).not.toHaveBeenCalled();
   });
 
+  it('aceita a troca de rede', async () => {
+    await request(app.getHttpServer())
+      .post('/telemetry')
+      .set('Authorization', bearer)
+      .send(
+        body({
+          events: [
+            event({
+              type: 'network_changed',
+              data: { fromType: 'wifi', toType: 'cellular', fromSpeed: '4g', toSpeed: '3g' },
+            }),
+          ],
+        }),
+      )
+      .expect(204);
+  });
+
   it('recusa tipo de evento desconhecido', async () => {
     await request(app.getHttpServer())
       .post('/telemetry')

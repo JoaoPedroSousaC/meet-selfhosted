@@ -58,6 +58,9 @@ const INPUTS = [
 
 type InputKind = (typeof INPUTS)[number][0];
 
+/** O pedaço de NetworkInformation que interessa; ele não está nos tipos do DOM. */
+type NetworkInformationLike = EventTarget & { type?: string; effectiveType?: string };
+
 function toQuality(value: unknown): TelemetryQuality | null {
   return TELEMETRY_QUALITIES.find((known) => known === value) ?? null;
 }
@@ -217,6 +220,32 @@ export function startCollector(room: Room, sink: CollectorSink, options: Collect
     window.removeEventListener('offline', onOffline);
     window.removeEventListener('online', onOnline);
   });
+
+  // Troca de rede (Wi-Fi ↔ celular, rede mais lenta): muita "queda" é isso.
+  // Só Chrome e Edge expõem navigator.connection, e no desktop o tipo vem
+  // vazio — sobra a classe de velocidade.
+  const connection = (navigator as Navigator & { connection?: NetworkInformationLike }).connection;
+  if (connection) {
+    const read = (): { type: string | null; speed: string | null } => ({
+      type: connection.type ?? null,
+      speed: connection.effectiveType ?? null,
+    });
+    let network = read();
+    const onNetworkChange = safely(() => {
+      const next = read();
+      // O evento também dispara quando só o RTT estimado muda; isso não é troca.
+      if (next.type === network.type && next.speed === network.speed) return;
+      emit('network_changed', {
+        fromType: network.type,
+        toType: next.type,
+        fromSpeed: network.speed,
+        toSpeed: next.speed,
+      });
+      network = next;
+    });
+    connection.addEventListener('change', onNetworkChange);
+    cleanups.push(() => connection.removeEventListener('change', onNetworkChange));
+  }
 
   // --- mídia ----------------------------------------------------------------
 

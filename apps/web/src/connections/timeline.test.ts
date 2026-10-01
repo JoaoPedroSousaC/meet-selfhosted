@@ -79,6 +79,19 @@ describe('describeEvent', () => {
     );
   });
 
+  it('troca de rede', () => {
+    expect(
+      text('network_changed', { fromType: 'wifi', toType: 'cellular', fromSpeed: '4g', toSpeed: '3g' }),
+    ).toBe('rede: Wi-Fi (4g) → celular (3g)');
+    // No desktop o navegador não diz o tipo, só a classe de velocidade.
+    expect(
+      text('network_changed', { fromType: null, toType: null, fromSpeed: '4g', toSpeed: '2g' }),
+    ).toBe('velocidade da rede: 4g → 2g');
+    expect(
+      text('network_changed', { fromType: 'ethernet', toType: 'wifi', fromSpeed: null, toSpeed: null }),
+    ).toBe('rede: cabo → Wi-Fi');
+  });
+
   it('entrada, com o ambiente', () => {
     expect(
       text('client_info', { browser: 'Chrome 126', os: 'macOS', mobile: false, connectMs: 1200 }),
