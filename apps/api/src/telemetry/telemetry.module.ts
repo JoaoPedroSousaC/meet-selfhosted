@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { AuthModule } from '../auth/auth.module';
 import { ConnectionsController } from './connections.controller';
 import { ConnectionsService } from './connections.service';
+import { PresenceService } from './presence.service';
 import { RetentionService } from './retention.service';
 import { TelemetryController } from './telemetry.controller';
 import { TelemetryGuard } from './telemetry.guard';
@@ -17,6 +18,7 @@ import { TelemetryTokenService } from './telemetry-token.service';
     TelemetryService,
     RetentionService,
     ConnectionsService,
+    PresenceService,
   ],
   exports: [TelemetryTokenService],
 })

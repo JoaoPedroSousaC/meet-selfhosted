@@ -5,6 +5,7 @@ import { JwtModule, JwtService } from '@nestjs/jwt';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { emptySample } from '@meet/shared';
+import { PresenceService } from './presence.service';
 import { TelemetryController } from './telemetry.controller';
 import { TelemetryGuard } from './telemetry.guard';
 import { TelemetryService } from './telemetry.service';
@@ -33,9 +34,11 @@ describe('TelemetryController', () => {
   let jwt: JwtService;
   let bearer: string;
   const telemetry = { ingest: jest.fn() };
+  const presence = { isPresent: jest.fn() };
 
   beforeEach(async () => {
     telemetry.ingest.mockReset().mockResolvedValue(undefined);
+    presence.isPresent.mockReset().mockResolvedValue(true);
     const moduleRef = await Test.createTestingModule({
       imports: [JwtModule.register({ secret: SECRET })],
       controllers: [TelemetryController],
@@ -44,6 +47,7 @@ describe('TelemetryController', () => {
         TelemetryGuard,
         { provide: ConfigService, useValue: { getOrThrow: () => SECRET } },
         { provide: TelemetryService, useValue: telemetry },
+        { provide: PresenceService, useValue: presence },
       ],
     }).compile();
     app = moduleRef.createNestApplication();
@@ -85,6 +89,19 @@ describe('TelemetryController', () => {
     expect(claims).toEqual({ sub: 'guest:abc', name: 'Visitante', room: 'abc-defg-hij' });
     expect(batch).not.toHaveProperty('identity');
     expect(batch).not.toHaveProperty('name');
+  });
+
+  it('recusa com 403 quem não está na reunião, e confere a sala e o roomSid do lote', async () => {
+    presence.isPresent.mockResolvedValue(false);
+
+    await request(app.getHttpServer())
+      .post('/telemetry')
+      .set('Authorization', bearer)
+      .send(body())
+      .expect(403);
+
+    expect(presence.isPresent).toHaveBeenCalledWith('abc-defg-hij', 'RM_1', 'guest:abc');
+    expect(telemetry.ingest).not.toHaveBeenCalled();
   });
 
   it('recusa tipo de evento desconhecido', async () => {
