@@ -38,7 +38,7 @@ export type HistoryMeeting = {
   participations: HistoryParticipation[];
 };
 
-async function get<T>(path: string): Promise<T> {
+export async function get<T>(path: string): Promise<T> {
   const res = await fetch(path, { credentials: 'include' });
   if (!res.ok) {
     const body = (await res.json().catch(() => null)) as { message?: string } | null;

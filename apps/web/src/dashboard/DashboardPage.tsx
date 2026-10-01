@@ -43,7 +43,7 @@ function Indicator({
   );
 }
 
-function NameWithOrigin({ person }: { person: { name: string; isGuest: boolean } }): JSX.Element {
+export function NameWithOrigin({ person }: { person: { name: string; isGuest: boolean } }): JSX.Element {
   return (
     <span className="flex items-center gap-1.5">
       <span className="text-[#e8eaed]">{person.name}</span>
