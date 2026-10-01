@@ -6,6 +6,7 @@ import request from 'supertest';
 import { SESSION_COOKIE } from '../auth/session';
 import { ConnectionsController } from './connections.controller';
 import { ConnectionsService } from './connections.service';
+import { MeetingService } from './meeting.service';
 
 const SECRET = 'segredo-de-teste-com-mais-de-32-caracteres';
 
@@ -13,14 +14,19 @@ describe('ConnectionsController', () => {
   let app: INestApplication;
   let jwt: JwtService;
   const connections = { live: jest.fn(), detail: jest.fn() };
+  const meetings = { meeting: jest.fn() };
 
   beforeEach(async () => {
     connections.live.mockReset().mockResolvedValue([]);
     connections.detail.mockReset().mockResolvedValue({ identity: 'u1', events: [], samples: [] });
+    meetings.meeting.mockReset().mockResolvedValue({ roomSid: 'RM_1', lanes: [], incidents: [] });
     const moduleRef = await Test.createTestingModule({
       imports: [JwtModule.register({ secret: SECRET })],
       controllers: [ConnectionsController],
-      providers: [{ provide: ConnectionsService, useValue: connections }],
+      providers: [
+        { provide: ConnectionsService, useValue: connections },
+        { provide: MeetingService, useValue: meetings },
+      ],
     }).compile();
     app = moduleRef.createNestApplication();
     app.use(cookieParser());
@@ -71,5 +77,22 @@ describe('ConnectionsController', () => {
       .set('Cookie', session('ADMIN'))
       .expect(200);
     expect(connections.detail).toHaveBeenCalledWith('RM_1', 'guest:abc-123');
+  });
+
+  it('devolve a reunião inteira para ADMIN', async () => {
+    const res = await request(app.getHttpServer())
+      .get('/admin/connections/RM_1')
+      .set('Cookie', session('ADMIN'))
+      .expect(200);
+    expect(res.body.roomSid).toBe('RM_1');
+    expect(meetings.meeting).toHaveBeenCalledWith('RM_1');
+  });
+
+  it('recusa a reunião inteira para USER', async () => {
+    await request(app.getHttpServer())
+      .get('/admin/connections/RM_1')
+      .set('Cookie', session('USER'))
+      .expect(403);
+    expect(meetings.meeting).not.toHaveBeenCalled();
   });
 });
