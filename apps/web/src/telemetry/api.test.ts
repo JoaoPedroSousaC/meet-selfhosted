@@ -45,6 +45,36 @@ describe('sendTelemetry', () => {
     await expect(sendTelemetry('tok', batch, false)).resolves.toBe(expected);
   });
 
+  it('desiste de um envio pendurado e trata como retry', async () => {
+    // Rede "conectada mas sem saída": o fetch não falha, só não termina. Sem
+    // prazo, a fila ficaria travada esperando por ele, até depois da volta.
+    vi.useFakeTimers();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        (_url: string, init: RequestInit) =>
+          new Promise((_resolve, reject) => {
+            init.signal?.addEventListener('abort', () =>
+              reject(new DOMException('Aborted', 'AbortError')),
+            );
+          }),
+      ),
+    );
+
+    const pending = sendTelemetry('tok', batch, false);
+    await vi.advanceTimersByTimeAsync(8000);
+
+    await expect(pending).resolves.toBe('retry');
+    vi.useRealTimers();
+  });
+
+  it('o envio de saída não leva prazo: tem que terminar mesmo com a página fechando', async () => {
+    const fetchMock = respond(204);
+    await sendTelemetry('tok', batch, true);
+    const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(init.signal).toBeUndefined();
+  });
+
   it('falha de rede vira retry', async () => {
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')));
     await expect(sendTelemetry('tok', batch, false)).resolves.toBe('retry');
