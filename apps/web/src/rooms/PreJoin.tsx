@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type JSX, type ReactNode } from 'react';
+import { reportMediaError } from '../telemetry/pendingErrors';
 
 export type SelectedDevices = {
   videoDeviceId: string | null;
@@ -23,7 +24,10 @@ async function canUse(constraints: MediaStreamConstraints): Promise<boolean> {
     const stream = await navigator.mediaDevices.getUserMedia(constraints);
     stream.getTracks().forEach((t) => t.stop());
     return true;
-  } catch {
+  } catch (error) {
+    // Vai junto com a telemetria quando a pessoa entrar: é o que explica, no
+    // painel, por que alguém está na reunião sem câmera ou sem microfone.
+    reportMediaError(constraints.video ? 'camera' : 'microphone', error);
     return false;
   }
 }
@@ -184,7 +188,8 @@ export function PreJoin({ roomName, displayName = '', onJoin }: Props): JSX.Elem
         stream = s;
         if (videoRef.current) videoRef.current.srcObject = s;
       })
-      .catch(() => {
+      .catch((error: unknown) => {
+        reportMediaError('camera', error);
         if (!active) return;
         setCameraAvailable(false);
         setCameraOn(false);
