@@ -27,6 +27,8 @@ export type LiveRoom = {
 export type HistoryMeeting = {
   id: string;
   room: string;
+  /** Id da reunião no SFU: liga o histórico ao detalhe de conexão de cada pessoa. */
+  roomSid: string;
   startedAt: string;
   endedAt: string | null;
   durationMinutes: number | null;
@@ -98,6 +100,7 @@ export class DashboardService {
     return sessions.map((s) => ({
       id: s.id,
       room: s.roomName,
+      roomSid: s.roomSid,
       startedAt: s.startedAt.toISOString(),
       endedAt: s.endedAt?.toISOString() ?? null,
       durationMinutes: s.endedAt

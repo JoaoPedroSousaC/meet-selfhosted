@@ -1,5 +1,7 @@
 import { Module } from '@nestjs/common';
 import { AuthModule } from '../auth/auth.module';
+import { ConnectionsController } from './connections.controller';
+import { ConnectionsService } from './connections.service';
 import { RetentionService } from './retention.service';
 import { TelemetryController } from './telemetry.controller';
 import { TelemetryGuard } from './telemetry.guard';
@@ -8,8 +10,14 @@ import { TelemetryTokenService } from './telemetry-token.service';
 
 @Module({
   imports: [AuthModule],
-  controllers: [TelemetryController],
-  providers: [TelemetryTokenService, TelemetryGuard, TelemetryService, RetentionService],
+  controllers: [TelemetryController, ConnectionsController],
+  providers: [
+    TelemetryTokenService,
+    TelemetryGuard,
+    TelemetryService,
+    RetentionService,
+    ConnectionsService,
+  ],
   exports: [TelemetryTokenService],
 })
 export class TelemetryModule {}
