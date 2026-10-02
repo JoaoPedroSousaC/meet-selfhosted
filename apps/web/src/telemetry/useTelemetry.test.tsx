@@ -85,6 +85,18 @@ describe('useTelemetry', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  it('manda assim que a sala conecta, sem esperar por ter tentado antes', async () => {
+    room.state = 'connecting';
+    renderHook(() => useTelemetry('tok', null));
+    sink?.pushEvent(anEvent);
+    await sink?.tick();
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    room.state = 'connected';
+    await sink?.tick();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
   it('ao sair, para o coletor e manda o que sobrou com keepalive', async () => {
     const { unmount } = renderHook(() => useTelemetry('tok', null));
     await settle();

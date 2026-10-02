@@ -38,6 +38,17 @@ const DISCONNECT: Record<string, string> = {
   JOIN_FAILURE: 'não conseguiu entrar',
 };
 
+const NETWORK_TYPE: Record<string, string> = {
+  wifi: 'Wi-Fi',
+  cellular: 'celular',
+  ethernet: 'cabo',
+  bluetooth: 'bluetooth',
+  wimax: 'WiMAX',
+  none: 'sem rede',
+  other: 'outra',
+  unknown: 'desconhecida',
+};
+
 const TOGGLE: Record<string, readonly [on: string, off: string]> = {
   microphone: ['microfone ligado', 'microfone desligado'],
   camera: ['câmera ligada', 'câmera desligada'],
@@ -110,6 +121,21 @@ export function describeEvent(event: TimelineEvent): string {
       const labels = source ? TOGGLE[source] : undefined;
       if (!labels) return `${source ?? 'faixa'} ${data['on'] === true ? 'ligada' : 'desligada'}`;
       return data['on'] === true ? labels[0] : labels[1];
+    }
+    case 'network_changed': {
+      const fromType = str(data['fromType']);
+      const toType = str(data['toType']);
+      const fromSpeed = str(data['fromSpeed']);
+      const toSpeed = str(data['toSpeed']);
+      if (!fromType && !toType) {
+        return change('velocidade da rede', fromSpeed, toSpeed);
+      }
+      const side = (type: string | null, speed: string | null): string | null => {
+        const label = type ? (NETWORK_TYPE[type] ?? type) : null;
+        if (!label) return speed;
+        return speed ? `${label} (${speed})` : label;
+      };
+      return change('rede', side(fromType, fromSpeed), side(toType, toSpeed));
     }
     case 'path_changed': {
       const from = str(data['from']);

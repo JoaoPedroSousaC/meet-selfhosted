@@ -18,6 +18,7 @@ export const TELEMETRY_EVENT_TYPES = [
   'media_error',
   'track_toggled',
   'path_changed',
+  'network_changed',
 ] as const;
 export type TelemetryEventType = (typeof TELEMETRY_EVENT_TYPES)[number];
 

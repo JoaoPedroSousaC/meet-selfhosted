@@ -4,6 +4,8 @@ import type { SampleView } from './api';
 import {
   clientLabel,
   formatAgo,
+  formatDuration,
+  formatHourMinute,
   formatKbps,
   formatMs,
   formatPercent,
@@ -33,6 +35,23 @@ describe('formatação', () => {
     expect(formatAgo('2026-10-01T15:00:00.000Z', now)).toBe('40 s');
     expect(formatAgo('2026-10-01T14:57:00.000Z', now)).toBe('3 min');
     expect(formatAgo(null, now)).toBeNull();
+  });
+
+  it('formata durações curtas e longas', () => {
+    expect(formatDuration(12_400)).toBe('12 s');
+    expect(formatDuration(300)).toBe('menos de 1 s');
+    expect(formatDuration(3 * 60_000 + 10_000)).toBe('3 min');
+    expect(formatDuration(65 * 60_000)).toBe('1 h 5 min');
+    expect(formatDuration(2 * 3_600_000)).toBe('2 h');
+  });
+
+  it('formata hora e minuto', () => {
+    expect(formatHourMinute('2026-10-01T14:35:50.000Z')).toBe(
+      new Date('2026-10-01T14:35:50.000Z').toLocaleTimeString('pt-BR', {
+        hour: '2-digit',
+        minute: '2-digit',
+      }),
+    );
   });
 
   it('resume o ambiente da pessoa', () => {

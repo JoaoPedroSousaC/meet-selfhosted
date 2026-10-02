@@ -9,6 +9,7 @@ import { createRoom, listRooms, removeRoom, type RoomView } from './rooms/api';
 import { DashboardPage } from './dashboard/DashboardPage';
 import { ConnectionsPage } from './connections/ConnectionsPage';
 import { ParticipantDetailPage } from './connections/ParticipantDetailPage';
+import { MeetingPage } from './connections/MeetingPage';
 
 export function SidebarLayout({ children }: { children: ReactNode }): JSX.Element {
   const { user, logout } = useAuth();
@@ -16,7 +17,8 @@ export function SidebarLayout({ children }: { children: ReactNode }): JSX.Elemen
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const isHome = location.pathname === '/';
   const isDashboard = location.pathname === '/dashboard';
-  const isConnections = location.pathname.startsWith('/connections');
+  const isConnections =
+    location.pathname.startsWith('/connections') || location.pathname.startsWith('/meetings');
   
   // Fechar menu mobile ao mudar de rota
   useEffect(() => {
@@ -192,6 +194,14 @@ function Content(): JSX.Element {
         element={
           <RequireSession>
             <ParticipantDetailPage />
+          </RequireSession>
+        }
+      />
+      <Route
+        path="/meetings/:roomSid"
+        element={
+          <RequireSession>
+            <MeetingPage />
           </RequireSession>
         }
       />

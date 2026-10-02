@@ -154,4 +154,13 @@ describe('ParticipantDetailPage', () => {
       await screen.findByText('Nenhum registro desta pessoa nesta reunião'),
     ).toBeInTheDocument();
   });
+
+  it('leva à reunião inteira', async () => {
+    respond(200, detail());
+    renderPage();
+    expect(await screen.findByRole('link', { name: 'Ver a reunião inteira' })).toHaveAttribute(
+      'href',
+      '/meetings/RM_1',
+    );
+  });
 });

@@ -147,4 +147,13 @@ describe('ConnectionsPage', () => {
       '/connections',
     );
   });
+
+  it('o nome da sala leva à reunião inteira', async () => {
+    mockFetch(200, liveRooms());
+    renderPage();
+    expect(await screen.findByRole('link', { name: 'abc-defg-hij' })).toHaveAttribute(
+      'href',
+      '/meetings/RM_1',
+    );
+  });
 });

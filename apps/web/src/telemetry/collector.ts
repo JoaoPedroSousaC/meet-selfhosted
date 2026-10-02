@@ -58,6 +58,9 @@ const INPUTS = [
 
 type InputKind = (typeof INPUTS)[number][0];
 
+/** O pedaço de NetworkInformation que interessa; ele não está nos tipos do DOM. */
+type NetworkInformationLike = EventTarget & { type?: string; effectiveType?: string };
+
 function toQuality(value: unknown): TelemetryQuality | null {
   return TELEMETRY_QUALITIES.find((known) => known === value) ?? null;
 }
@@ -218,6 +221,32 @@ export function startCollector(room: Room, sink: CollectorSink, options: Collect
     window.removeEventListener('online', onOnline);
   });
 
+  // Troca de rede (Wi-Fi ↔ celular, rede mais lenta): muita "queda" é isso.
+  // Só Chrome e Edge expõem navigator.connection, e no desktop o tipo vem
+  // vazio — sobra a classe de velocidade.
+  const connection = (navigator as Navigator & { connection?: NetworkInformationLike }).connection;
+  if (connection) {
+    const read = (): { type: string | null; speed: string | null } => ({
+      type: connection.type ?? null,
+      speed: connection.effectiveType ?? null,
+    });
+    let network = read();
+    const onNetworkChange = safely(() => {
+      const next = read();
+      // O evento também dispara quando só o RTT estimado muda; isso não é troca.
+      if (next.type === network.type && next.speed === network.speed) return;
+      emit('network_changed', {
+        fromType: network.type,
+        toType: next.type,
+        fromSpeed: network.speed,
+        toSpeed: next.speed,
+      });
+      network = next;
+    });
+    connection.addEventListener('change', onNetworkChange);
+    cleanups.push(() => connection.removeEventListener('change', onNetworkChange));
+  }
+
   // --- mídia ----------------------------------------------------------------
 
   const toggled = (publication: TrackPublication, on: boolean): void => {
@@ -270,7 +299,8 @@ export function startCollector(room: Room, sink: CollectorSink, options: Collect
   let path: TelemetryPath | null = null;
 
   const sampleNow = async (): Promise<void> => {
-    if (stopped) return;
+    // Antes de conectar não há o que medir: a amostra sairia vazia.
+    if (stopped || room.state !== ConnectionState.Connected) return;
     try {
       const snapshot = await takeSnapshot(room, now());
       if (stopped) return;
@@ -303,12 +333,6 @@ export function startCollector(room: Room, sink: CollectorSink, options: Collect
 
   // --- início ---------------------------------------------------------------
 
-  safely(() => {
-    for (const pending of drainMediaErrors()) {
-      emit('media_error', { kind: pending.kind, error: pending.error, message: null }, pending.at);
-    }
-  })();
-
   let announced = false;
   const announce = safely(() => {
     if (announced) return;
@@ -317,7 +341,15 @@ export function startCollector(room: Room, sink: CollectorSink, options: Collect
       ...describeClient(),
       connectMs: options.joinStartedAt === null ? null : Math.max(0, now() - options.joinStartedAt),
     });
+    // Os erros da pré-sala só saem daqui com a conexão feita: um coletor
+    // desmontado antes disso (o StrictMode faz isso em desenvolvimento) não
+    // os leva para uma fila que vai ser descartada.
+    for (const pending of drainMediaErrors()) {
+      emit('media_error', { kind: pending.kind, error: pending.error, message: null }, pending.at);
+    }
     syncDevices();
+    // Manda já: esperar a primeira amostra deixava a pessoa 10 s sem aparecer.
+    void sink.flush();
   });
   subscribe(RoomEvent.Connected, announce);
   // A conexão pode ter ficado pronta antes de o coletor começar.

@@ -55,6 +55,19 @@ export function formatClock(iso: string): string {
   });
 }
 
+export function formatHourMinute(iso: string): string {
+  return new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+}
+
+export function formatDuration(ms: number): string {
+  if (ms < 1000) return 'menos de 1 s';
+  if (ms < 60_000) return `${Math.round(ms / 1000)} s`;
+  if (ms < 3_600_000) return `${Math.round(ms / 60_000)} min`;
+  const hours = Math.floor(ms / 3_600_000);
+  const minutes = Math.round((ms % 3_600_000) / 60_000);
+  return minutes === 0 ? `${hours} h` : `${hours} h ${minutes} min`;
+}
+
 export function clientLabel(client: Record<string, TelemetryValue> | null): string | null {
   if (!client) return null;
   const parts = [

@@ -82,6 +82,21 @@ describe('TelemetryQueue', () => {
     expect(attempts).toEqual([1, 3, 6, 11, 18]);
   });
 
+  it('esperar a sala conectar não conta como falha', async () => {
+    // Enquanto a sala conecta não há para onde mandar. Tratar isso como falha
+    // acumulava espera, e a pessoa ficava sem dados no painel depois de entrar.
+    const { send } = sender('wait', 'ok');
+    const queue = new TelemetryQueue(send);
+    queue.pushEvent(event(1));
+
+    await queue.tick();
+    expect(queue.size).toBe(1);
+
+    await queue.tick();
+    expect(send).toHaveBeenCalledTimes(2);
+    expect(queue.size).toBe(0);
+  });
+
   it('flush ignora a espera: é o que se chama quando a rede volta', async () => {
     const { send } = sender('retry', 'ok');
     const queue = new TelemetryQueue(send);
