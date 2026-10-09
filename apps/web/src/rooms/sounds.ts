@@ -1,13 +1,15 @@
 type Note = { hz: number; delay: number };
 
+// Mi4 → Lá4: o mesmo intervalo de antes, uma quarta abaixo. O par agudo
+// (Ré5 → Lá5) cortava a conversa e incomodava a cada entrada e saída.
 const JOIN: Note[] = [
-  { hz: 587.33, delay: 0 },
-  { hz: 880, delay: 0.14 },
+  { hz: 329.63, delay: 0 },
+  { hz: 440, delay: 0.12 },
 ];
 
 const LEAVE: Note[] = [
-  { hz: 880, delay: 0 },
-  { hz: 587.33, delay: 0.14 },
+  { hz: 440, delay: 0 },
+  { hz: 329.63, delay: 0.12 },
 ];
 
 /**
@@ -20,13 +22,15 @@ const TEST: Note[] = [
   { hz: 659.25, delay: 0.25 },
 ];
 
-const DURATION = 0.2;
+const DURATION = 0.16;
 /**
- * Audível sobre a conversa, sem virar alarme. Vale lembrar que o número é
- * amplitude linear: 0.2 soa bem mais que o triplo de 0.06, porque a percepção
- * de volume não é linear.
+ * Um aviso, não um alarme: com 0.4 o som se sobrepunha à voz de quem falava.
+ * O número é amplitude linear, e a percepção de volume não é: 0.1 é um quarto
+ * da amplitude (−12 dB), mas soa perto da metade — ainda se ouve sobre a
+ * conversa. O teste de som usa o mesmo volume, então ele mostra como o aviso
+ * vai soar.
  */
-const VOLUME = 0.4;
+const VOLUME = 0.1;
 
 let context: AudioContext | null = null;
 
