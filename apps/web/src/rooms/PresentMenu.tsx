@@ -1,4 +1,7 @@
-import { useEffect, useRef, useState, type JSX } from 'react';
+import { useRef, useState, type JSX } from 'react';
+import { FOCUS_RING } from './CallButtons';
+import { ScreenIcon } from './icons';
+import { useDismiss } from './useDismiss';
 
 export type Surface = 'monitor' | 'window' | 'browser';
 
@@ -29,24 +32,7 @@ export function PresentMenu({ sharing, onPresent, onStop }: Props): JSX.Element 
   const [open, setOpen] = useState(false);
   const [withAudio, setWithAudio] = useState(false);
   const container = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!open) return;
-
-    function onKeyDown(e: KeyboardEvent): void {
-      if (e.key === 'Escape') setOpen(false);
-    }
-    function onClickOutside(e: MouseEvent): void {
-      if (!container.current?.contains(e.target as Node)) setOpen(false);
-    }
-
-    document.addEventListener('keydown', onKeyDown);
-    document.addEventListener('mousedown', onClickOutside);
-    return () => {
-      document.removeEventListener('keydown', onKeyDown);
-      document.removeEventListener('mousedown', onClickOutside);
-    };
-  }, [open]);
+  useDismiss(open, () => setOpen(false), [container]);
 
   if (sharing) {
     return (
@@ -57,9 +43,9 @@ export function PresentMenu({ sharing, onPresent, onStop }: Props): JSX.Element 
         // Vermelho e ícone cortado: enquanto apresenta, este botão só faz uma
         // coisa, e ela é interromper. Repetir o ícone de compartilhar deixaria
         // ambíguo se ele começa ou para.
-        className="flex h-10 w-10 items-center sm:h-12 sm:w-12 justify-center rounded-full bg-[#ea4335] text-white transition hover:bg-[#f28b82] focus-visible:ring-2 focus-visible:ring-white focus-visible:outline-none"
+        className={`flex h-12 w-12 items-center justify-center rounded-full bg-[#ea4335] text-white transition hover:bg-[#f28b82] ${FOCUS_RING}`}
       >
-        <ScreenOffIcon />
+        <ScreenOffIcon className="h-[22px] w-[22px]" />
       </button>
     );
   }
@@ -72,15 +58,19 @@ export function PresentMenu({ sharing, onPresent, onStop }: Props): JSX.Element 
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => setOpen((a) => !a)}
-        className="flex h-10 w-10 items-center sm:h-12 sm:w-12 justify-center rounded-full bg-[#3c4043] text-[#e8eaed] transition hover:bg-[#5f6368] focus-visible:ring-2 focus-visible:ring-[#8ab4f8] focus-visible:outline-none"
+        className={`flex h-12 w-12 items-center justify-center rounded-full transition ${FOCUS_RING} ${
+          open
+            ? 'bg-[#8ab4f8] text-[#202124] hover:bg-[#aecbfa]'
+            : 'bg-[#3c4043] text-[#e8eaed] hover:bg-[#5f6368]'
+        }`}
       >
-        <ScreenIcon />
+        <ScreenIcon className="h-[22px] w-[22px]" />
       </button>
 
       {open && (
         <div
           role="menu"
-          className="absolute bottom-full left-1/2 z-20 mb-3 w-72 -translate-x-1/2 rounded-lg bg-[#3c4043] py-2 shadow-xl"
+          className="absolute bottom-[calc(100%+12px)] left-1/2 z-40 w-72 -translate-x-1/2 rounded-2xl border border-[#3c4043] bg-[#2d2e31] py-2 shadow-[0_16px_40px_rgba(0,0,0,0.55)]"
         >
           <p className="px-4 pt-1 pb-2 text-xs text-[#9aa0a6]">Apresentar</p>
 
@@ -121,22 +111,11 @@ export function PresentMenu({ sharing, onPresent, onStop }: Props): JSX.Element 
   );
 }
 
-function ScreenOffIcon(): JSX.Element {
+function ScreenOffIcon({ className }: { className: string }): JSX.Element {
   return (
-    <svg viewBox="0 0 24 24" className="h-5 w-5" aria-hidden="true">
+    <svg viewBox="0 0 24 24" className={className} aria-hidden="true">
       <path
         d="M2.3 1L1 2.3l2 2V16a2 2 0 002 2h5v2h6v-2h1.7l3 3 1.3-1.3L2.3 1zM5 16V6.3L14.7 16H5zm16-1.3V6a2 2 0 00-2-2H7.8l2 2H19v7.2l2 1.5z"
-        fill="currentColor"
-      />
-    </svg>
-  );
-}
-
-function ScreenIcon(): JSX.Element {
-  return (
-    <svg viewBox="0 0 24 24" className="h-5 w-5" aria-hidden="true">
-      <path
-        d="M20 4H4a2 2 0 00-2 2v10a2 2 0 002 2h5v2h6v-2h5a2 2 0 002-2V6a2 2 0 00-2-2zm0 12H4V6h16v10z"
         fill="currentColor"
       />
     </svg>

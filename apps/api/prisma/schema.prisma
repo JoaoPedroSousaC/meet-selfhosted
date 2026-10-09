@@ -160,3 +160,25 @@ model ParticipantSample {
   @@index([roomSid, identity, at])
   @@index([at])
 }
+
+/// Telemetria: quem tentou entrar numa reunião e não conectou ao SFU.
+/// Sem roomSid nem participantSid: para o LiveKit a pessoa nunca chegou à sala.
+/// Append-only e permanente, como os eventos: é poucas linhas, e é justamente
+/// o caso mais difícil de investigar depois.
+model JoinFailure {
+  id         String   @id @default(uuid())
+  roomName   String
+  identity   String
+  name       String
+  /// O reasonName do ConnectionError do LiveKit, ou o nome do erro.
+  reason     String
+  message    String?
+  elapsedMs  Int?
+  online     Boolean?
+  /// A rede pública de onde veio, mascarada (187.45.1.x). O IP inteiro não fica.
+  network    String?
+  client     Json?
+  occurredAt DateTime
+
+  @@index([occurredAt])
+}

@@ -7,6 +7,7 @@ import {
   type ConnectionDetail,
   type LiveConnectionRoom,
 } from './connections.service';
+import { JoinFailuresService, type JoinFailureView } from './join-failures.service';
 import { MeetingService, type MeetingView } from './meeting.service';
 
 /** Somente leitura, e somente ADMIN — como o resto do painel. */
@@ -17,11 +18,18 @@ export class ConnectionsController {
   constructor(
     private readonly connections: ConnectionsService,
     private readonly meetings: MeetingService,
+    private readonly failures: JoinFailuresService,
   ) {}
 
   @Get()
   live(): Promise<LiveConnectionRoom[]> {
     return this.connections.live();
+  }
+
+  /** Quem tentou entrar nas últimas 24 h e não conectou. Antes de `:roomSid`, que a engoliria. */
+  @Get('join-failures')
+  joinFailures(): Promise<JoinFailureView[]> {
+    return this.failures.recent();
   }
 
   /** A reunião inteira: todas as pessoas no mesmo eixo, e as quedas coletivas. */

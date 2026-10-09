@@ -12,6 +12,9 @@ export default defineConfig({
         // host, é a porta local. Por isso o alvo vem do ambiente.
         target: process.env['API_PROXY_TARGET'] ?? 'http://localhost:3100',
         changeOrigin: true,
+        // X-Forwarded-For: sem ele a API vê o IP do Vite em vez do de quem usa,
+        // e a troca de rede na telemetria nunca aparece em desenvolvimento.
+        xfwd: true,
         rewrite: (path) => path.replace(/^\/api/, ''),
       },
     },

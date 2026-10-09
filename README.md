@@ -82,7 +82,21 @@ também entra na linha do tempo, nos navegadores que informam isso (Chrome e Edg
 
 Os dados vêm do navegador de cada participante, que reporta a cada 10 segundos.
 Quem está na sala mas parou de reportar há mais de 30 segundos aparece como
-**Caiu**.
+**Caiu** — a não ser que a tela tenha saído de vista antes (trocou de app ou
+bloqueou o celular, escondeu a aba): aí aparece **Em segundo plano**, porque o
+navegador congela a aba e o silêncio é esperado.
+
+A API também registra a **rede pública** de onde cada pessoa envia, pelo IP, e
+marca na linha do tempo quando ela muda no meio da reunião (de um Wi-Fi para
+outro, do Wi-Fi para o 4G). O IP é guardado mascarado (`187.45.1.x`, ou o
+prefixo /48 no IPv6), nunca inteiro. O nome da rede Wi-Fi não aparece: nenhum
+navegador o expõe. Atrás do nginx, a API confia no `X-Forwarded-For` só de
+proxies em rede privada.
+
+Quem tenta entrar e não conecta ao servidor de vídeo — firewall, VPN, Wi-Fi que
+bloqueia — vê uma tela explicando e um botão para tentar de novo, e a tentativa
+aparece em **Conexões**, em "Não conseguiram entrar", por 24 horas: quem, em que
+sala, o motivo e de qual rede.
 
 Os eventos (quedas, trocas de aparelho) ficam guardados para sempre. As leituras
 numéricas (as que alimentam os gráficos) são apagadas depois de

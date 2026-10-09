@@ -279,6 +279,36 @@ describe('VideoGrid', () => {
     expect(onPin).toHaveBeenCalledWith('u1|camera');
   });
 
+  it('o alfinete aparece em tela de toque, que não tem mouse para revelá-lo', () => {
+    // jsdom não aplica CSS: o que dá para provar é a regra que o navegador
+    // vai aplicar quando não houver hover.
+    tracks.push(ownCamera(), camera('u1', 'Ana'));
+    render(<VideoGrid layout="auto" pinned={null} onPin={vi.fn()} />);
+
+    const pin = screen.getByRole('button', { name: 'Fixar Ana' });
+    expect(pin).toHaveClass(
+      'opacity-0',
+      'group-hover:opacity-100',
+      '[@media(hover:none)]:opacity-100',
+    );
+  });
+
+  it('o alfinete tem alvo de dedo, e não de cursor', () => {
+    tracks.push(ownCamera(), camera('u1', 'Ana'));
+    render(<VideoGrid layout="auto" pinned={null} onPin={vi.fn()} />);
+
+    expect(screen.getByRole('button', { name: 'Fixar Ana' })).toHaveClass('h-10', 'w-10');
+  });
+
+  it('o alfinete aparece também para quem chega nele pelo teclado', () => {
+    tracks.push(ownCamera(), camera('u1', 'Ana'));
+    render(<VideoGrid layout="auto" pinned={null} onPin={vi.fn()} />);
+
+    expect(screen.getByRole('button', { name: 'Fixar Ana' })).toHaveClass(
+      'focus-visible:opacity-100',
+    );
+  });
+
   it('não devolve a sua própria tela para você', async () => {
     tracks.push(ownCamera(), camera('u1', 'Ana'), ownScreenShare());
     render(<VideoGrid layout="auto" pinned={null} onPin={vi.fn()} />);

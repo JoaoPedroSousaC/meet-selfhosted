@@ -221,6 +221,21 @@ export function startCollector(room: Room, sink: CollectorSink, options: Collect
     window.removeEventListener('online', onOnline);
   });
 
+  // Tela fora de vista: no celular é trocar de app ou bloquear a tela, e o
+  // navegador congela a aba em seguida. Sem este aviso, o silêncio que vem
+  // depois é indistinguível de uma queda.
+  const onVisibility = safely(() => {
+    if (document.visibilityState === 'hidden') {
+      emit('page_hidden');
+      void sink.flush({ keepalive: true });
+    } else {
+      emit('page_visible');
+      void sink.flush();
+    }
+  });
+  document.addEventListener('visibilitychange', onVisibility);
+  cleanups.push(() => document.removeEventListener('visibilitychange', onVisibility));
+
   // Troca de rede (Wi-Fi ↔ celular, rede mais lenta): muita "queda" é isso.
   // Só Chrome e Edge expõem navigator.connection, e no desktop o tipo vem
   // vazio — sobra a classe de velocidade.

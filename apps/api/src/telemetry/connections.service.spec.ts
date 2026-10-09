@@ -68,7 +68,11 @@ async function sample(
 
 function inTheRoom(...identities: string[]): void {
   livekit.listParticipants.mockResolvedValue(
-    identities.map((identity) => ({ identity, name: `Nome de ${identity}`, sid: `PA_${identity}` })),
+    identities.map((identity) => ({
+      identity,
+      name: `Nome de ${identity}`,
+      sid: `PA_${identity}`,
+    })),
   );
 }
 
@@ -80,9 +84,9 @@ async function cleanup(): Promise<void> {
 
 beforeEach(async () => {
   await cleanup();
-  livekit.listRooms.mockReset().mockResolvedValue([
-    { name: ROOM, sid: SID, creationTime: BigInt(1_790_000_000) },
-  ]);
+  livekit.listRooms
+    .mockReset()
+    .mockResolvedValue([{ name: ROOM, sid: SID, creationTime: BigInt(1_790_000_000) }]);
   livekit.listParticipants.mockReset().mockResolvedValue([]);
 });
 
@@ -117,6 +121,51 @@ describe('ConnectionsService.live', () => {
     expect(ana?.sample).not.toHaveProperty('id');
   });
 
+  it('traz a latência das últimas 12 amostras, da mais antiga para a mais nova', async () => {
+    inTheRoom('u-ana');
+    // 14 leituras, uma a cada 10 s; a 3ª mais nova veio sem RTT.
+    for (let i = 0; i < 14; i += 1) {
+      const secondsAgo = (13 - i) * 10 + 5;
+      await sample(
+        'u-ana',
+        secondsAgo,
+        i === 11 ? { quality: 'good' } : { quality: 'good', rttMs: 100 + i },
+      );
+    }
+
+    const [room] = await service.live(NOW);
+    const ana = room?.people[0];
+
+    expect(ana?.recentRtt).toEqual([102, 103, 104, 105, 106, 107, 108, 109, 110, null, 112, 113]);
+    // A última continua sendo a amostra da linha.
+    expect(ana?.sample?.rttMs).toBe(113);
+    expect(ana?.lastReportAt).toBe(ago(5).toISOString());
+  });
+
+  it('sem amostras, a latência recente vem vazia', async () => {
+    inTheRoom('u-bruno');
+    const [room] = await service.live(NOW);
+    expect(room?.people[0]?.recentRtt).toEqual([]);
+  });
+
+  it('diz o tipo e a velocidade da rede pela última troca', async () => {
+    inTheRoom('u-ana', 'u-bruno');
+    await event('u-ana', 'client_info', { browser: 'Chrome 141', network: '4g' }, 120);
+    await event(
+      'u-ana',
+      'network_changed',
+      { fromType: null, toType: 'wifi', fromSpeed: '4g', toSpeed: '4g' },
+      60,
+    );
+    await event('u-bruno', 'client_info', { browser: 'Chrome 141', network: '3g' }, 120);
+
+    const [room] = await service.live(NOW);
+    const byName = Object.fromEntries((room?.people ?? []).map((p) => [p.identity, p]));
+
+    expect(byName['u-ana']?.network).toEqual({ type: 'wifi', speed: '4g' });
+    expect(byName['u-bruno']?.network).toEqual({ type: null, speed: '3g' });
+  });
+
   it('quem recarregou depois de uma queda volta a aparecer como boa', async () => {
     inTheRoom('u-ana');
     await event('u-ana', 'reconnecting', {}, 90);
@@ -126,6 +175,25 @@ describe('ConnectionsService.live', () => {
 
     const [room] = await service.live(NOW);
     expect(room?.people[0]).toMatchObject({ status: 'boa', drops: 1 });
+  });
+
+  it('traz o nome que deram à sala, além do código', async () => {
+    const slug = `nome-${Date.now()}`;
+    const owner = await prisma.user.create({
+      data: { email: `${slug}@teste.local`, passwordHash: 'x', name: 'Dona da sala' },
+    });
+    await prisma.room.create({ data: { slug, name: 'Planejamento semanal', createdById: owner.id } });
+    livekit.listRooms.mockResolvedValue([
+      { name: slug, sid: SID, creationTime: BigInt(1_790_000_000) },
+    ]);
+    try {
+      const [room] = await service.live(NOW);
+      expect(room?.name).toBe(slug);
+      expect(room?.title).toBe('Planejamento semanal');
+    } finally {
+      await prisma.room.deleteMany({ where: { slug } });
+      await prisma.user.deleteMany({ where: { id: owner.id } });
+    }
   });
 
   it('marca sem-telemetria quem está na sala e nunca reportou', async () => {
@@ -144,6 +212,14 @@ describe('ConnectionsService.live', () => {
     await sample('u-ana', 40, { quality: 'good' });
     const [room] = await service.live(NOW);
     expect(room?.people[0]?.status).toBe('caiu');
+  });
+
+  it('marca segundo-plano quem parou de reportar depois de a tela sair de vista', async () => {
+    inTheRoom('u-ana');
+    await sample('u-ana', 45, { quality: 'good' });
+    await event('u-ana', 'page_hidden', {}, 42);
+    const [room] = await service.live(NOW);
+    expect(room?.people[0]?.status).toBe('segundo-plano');
   });
 
   it('marca instavel quem reporta qualidade ruim', async () => {
@@ -193,6 +269,19 @@ describe('ConnectionsService.detail', () => {
     expect(detail.samplesExpired).toBe(false);
   });
 
+  it('diz a rede pública atual e quantas vezes a pessoa trocou de rede', async () => {
+    await event('u-ana', 'public_network_changed', { from: null, to: '187.45.1.x' }, 120);
+    await event('u-ana', 'public_network_changed', { from: '187.45.1.x', to: '189.12.3.x' }, 60);
+
+    const detail = await service.detail(SID, 'u-ana', NOW);
+    inTheRoom('u-ana');
+    const [room] = await service.live(NOW);
+
+    expect(detail.publicNetwork).toBe('189.12.3.x');
+    expect(detail.networkChanges).toBe(1);
+    expect(room?.people[0]?.networkChanges).toBe(1);
+  });
+
   it('responde 404 quando não há nada dessa pessoa nessa reunião', async () => {
     await expect(service.detail(SID, 'u-ninguem', NOW)).rejects.toBeInstanceOf(NotFoundException);
   });
@@ -238,7 +327,13 @@ describe('ConnectionsService.detail', () => {
         startedAt: ago(3600),
         participations: {
           create: [
-            { identity: 'u-ana', name: 'Ana', participantSid: 'PA_1', joinedAt: ago(3000), leftAt: ago(2000) },
+            {
+              identity: 'u-ana',
+              name: 'Ana',
+              participantSid: 'PA_1',
+              joinedAt: ago(3000),
+              leftAt: ago(2000),
+            },
             { identity: 'u-ana', name: 'Ana', participantSid: 'PA_2', joinedAt: ago(1900) },
           ],
         },

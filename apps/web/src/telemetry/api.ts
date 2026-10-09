@@ -1,4 +1,4 @@
-import type { TelemetryBatch } from '@meet/shared';
+import type { JoinFailureReport, TelemetryBatch } from '@meet/shared';
 import type { SendResult } from './queue';
 
 /**
@@ -39,5 +39,27 @@ export async function sendTelemetry(
     return 'retry';
   } finally {
     if (timer) clearTimeout(timer);
+  }
+}
+
+/**
+ * Relata uma entrada que não conectou. Uma tentativa só, sem fila: quem não
+ * alcança o SFU muitas vezes ainda alcança a API, e é esse o caso que importa
+ * registrar. Nunca lança — quem chama está mostrando o erro para a pessoa.
+ */
+export async function sendJoinFailure(token: string, report: JoinFailureReport): Promise<void> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), SEND_TIMEOUT_MS);
+  try {
+    await fetch('/api/telemetry/join-failure', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify(report),
+      signal: controller.signal,
+    });
+  } catch {
+    // Sem rede nem para a API: não há o que fazer, e a tela já explica.
+  } finally {
+    clearTimeout(timer);
   }
 }

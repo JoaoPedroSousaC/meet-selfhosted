@@ -2,7 +2,7 @@ import type { TelemetryValue } from '@meet/shared';
 import type { TimelineEvent } from './api';
 import { PATH_LABEL, clientLabel } from './format';
 
-const DEVICE: Record<string, string> = {
+export const DEVICE: Record<string, string> = {
   microphone: 'microfone',
   camera: 'câmera',
   speaker: 'saída de som',
@@ -38,7 +38,7 @@ const DISCONNECT: Record<string, string> = {
   JOIN_FAILURE: 'não conseguiu entrar',
 };
 
-const NETWORK_TYPE: Record<string, string> = {
+export const NETWORK_TYPE: Record<string, string> = {
   wifi: 'Wi-Fi',
   cellular: 'celular',
   ethernet: 'cabo',
@@ -100,6 +100,16 @@ export function describeEvent(event: TimelineEvent): string {
       return 'navegador ficou sem rede';
     case 'network_online':
       return 'rede do navegador voltou';
+    case 'public_network_changed': {
+      // Vem da API, pelo IP de quem enviou: o navegador não diz o nome da rede.
+      const from = str(data['from']);
+      const to = str(data['to']) ?? '—';
+      return from ? `trocou de rede: ${from} → ${to}` : `rede pública: ${to}`;
+    }
+    case 'page_hidden':
+      return 'saiu da tela — app em segundo plano ou aba escondida';
+    case 'page_visible':
+      return 'voltou para a tela';
     case 'device_changed': {
       const kind = str(data['kind']);
       return change(kind ? (DEVICE[kind] ?? kind) : 'aparelho', str(data['from']), str(data['to']));

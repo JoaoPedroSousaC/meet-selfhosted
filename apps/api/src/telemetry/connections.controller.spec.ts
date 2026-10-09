@@ -6,6 +6,7 @@ import request from 'supertest';
 import { SESSION_COOKIE } from '../auth/session';
 import { ConnectionsController } from './connections.controller';
 import { ConnectionsService } from './connections.service';
+import { JoinFailuresService } from './join-failures.service';
 import { MeetingService } from './meeting.service';
 
 const SECRET = 'segredo-de-teste-com-mais-de-32-caracteres';
@@ -15,10 +16,12 @@ describe('ConnectionsController', () => {
   let jwt: JwtService;
   const connections = { live: jest.fn(), detail: jest.fn() };
   const meetings = { meeting: jest.fn() };
+  const joinFailures = { recent: jest.fn() };
 
   beforeEach(async () => {
     connections.live.mockReset().mockResolvedValue([]);
     connections.detail.mockReset().mockResolvedValue({ identity: 'u1', events: [], samples: [] });
+    joinFailures.recent.mockReset().mockResolvedValue([{ id: 'f1', reason: 'Timeout' }]);
     meetings.meeting.mockReset().mockResolvedValue({ roomSid: 'RM_1', lanes: [], incidents: [] });
     const moduleRef = await Test.createTestingModule({
       imports: [JwtModule.register({ secret: SECRET })],
@@ -26,6 +29,7 @@ describe('ConnectionsController', () => {
       providers: [
         { provide: ConnectionsService, useValue: connections },
         { provide: MeetingService, useValue: meetings },
+        { provide: JoinFailuresService, useValue: joinFailures },
       ],
     }).compile();
     app = moduleRef.createNestApplication();
@@ -94,5 +98,24 @@ describe('ConnectionsController', () => {
       .set('Cookie', session('USER'))
       .expect(403);
     expect(meetings.meeting).not.toHaveBeenCalled();
+  });
+
+  it('lista as falhas de entrada para o ADMIN, sem confundir com uma reunião', async () => {
+    const res = await request(app.getHttpServer())
+      .get('/admin/connections/join-failures')
+      .set('Cookie', session('ADMIN'))
+      .expect(200);
+
+    expect(res.body).toEqual([{ id: 'f1', reason: 'Timeout' }]);
+    expect(meetings.meeting).not.toHaveBeenCalled();
+  });
+
+  it('recusa as falhas de entrada para quem não é ADMIN', async () => {
+    await request(app.getHttpServer()).get('/admin/connections/join-failures').expect(401);
+    await request(app.getHttpServer())
+      .get('/admin/connections/join-failures')
+      .set('Cookie', session('USER'))
+      .expect(403);
+    expect(joinFailures.recent).not.toHaveBeenCalled();
   });
 });

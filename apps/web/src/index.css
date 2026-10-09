@@ -1,5 +1,13 @@
 @import 'tailwindcss';
 
+/* Com viewport-fit=cover (index.html) a página vai até as bordas físicas do
+   iPhone: as laterais respeitam o entalhe aqui. Em cima e embaixo, quem
+   encosta na borda (a chamada no celular) cuida da própria margem. */
+body {
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
+}
+
 /* Barras do indicador de fala. Sob prefers-reduced-motion elas simplesmente
    não animam — a presença do indicador já comunica quem está falando. */
 @keyframes speaking {
@@ -14,8 +22,8 @@
 
 /* Barra de rolagem fina no lugar da nativa, que no Chrome é uma faixa branca
    grossa — do tamanho de meio tile na faixa lateral. Um cinza translúcido
-   serve tanto ao fundo escuro da sala quanto aos painéis brancos, então basta
-   uma utilidade para as três áreas roláveis. */
+   serve ao fundo escuro da sala e aos painéis de mensagens e pessoas, então
+   basta uma utilidade para todas as áreas roláveis. */
 @utility scroll-slim {
   scrollbar-width: thin;
   scrollbar-color: rgb(154 160 166 / 0.5) transparent;

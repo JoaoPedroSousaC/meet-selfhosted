@@ -1,47 +1,48 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
-import { LayoutSelector } from './LayoutSelector';
+import { LayoutOptions } from './LayoutSelector';
 
-describe('LayoutSelector', () => {
-  it('mantém as opções fechadas até ser aberto', () => {
-    render(<LayoutSelector layout="auto" onChange={vi.fn()} />);
-    expect(screen.queryByText('Mosaico')).not.toBeInTheDocument();
+describe('LayoutOptions', () => {
+  it('lista os três modos', () => {
+    render(<LayoutOptions layout="auto" onChange={vi.fn()} mode="menu" />);
+
+    const group = screen.getByRole('group', { name: 'Layout' });
+    expect(within(group).getByRole('menuitemradio', { name: 'Automático' })).toBeInTheDocument();
+    expect(within(group).getByRole('menuitemradio', { name: 'Mosaico' })).toBeInTheDocument();
+    expect(within(group).getByRole('menuitemradio', { name: 'Destaque' })).toBeInTheDocument();
   });
 
-  it('lista os três modos ao abrir', async () => {
-    render(<LayoutSelector layout="auto" onChange={vi.fn()} />);
-    await userEvent.click(screen.getByRole('button', { name: 'Mudar layout' }));
-
-    expect(screen.getByRole('menuitemradio', { name: 'Automático' })).toBeInTheDocument();
-    expect(screen.getByRole('menuitemradio', { name: 'Mosaico' })).toBeInTheDocument();
-    expect(screen.getByRole('menuitemradio', { name: 'Destaque' })).toBeInTheDocument();
+  it('explica o que cada modo faz', () => {
+    render(<LayoutOptions layout="auto" onChange={vi.fn()} mode="menu" />);
+    expect(screen.getByText('Muda sozinho quando alguém apresenta')).toBeInTheDocument();
   });
 
-  it('marca o layout em uso', async () => {
-    render(<LayoutSelector layout="grid" onChange={vi.fn()} />);
-    await userEvent.click(screen.getByRole('button', { name: 'Mudar layout' }));
+  it('marca o layout em uso', () => {
+    render(<LayoutOptions layout="grid" onChange={vi.fn()} mode="menu" />);
 
     expect(screen.getByRole('menuitemradio', { name: 'Mosaico' })).toHaveAttribute(
       'aria-checked',
       'true',
     );
+    expect(screen.getByRole('menuitemradio', { name: 'Automático' })).toHaveAttribute(
+      'aria-checked',
+      'false',
+    );
   });
 
-  it('troca o layout e fecha', async () => {
+  it('troca o layout', async () => {
     const onChange = vi.fn();
-    render(<LayoutSelector layout="auto" onChange={onChange} />);
-    await userEvent.click(screen.getByRole('button', { name: 'Mudar layout' }));
+    render(<LayoutOptions layout="auto" onChange={onChange} mode="menu" />);
     await userEvent.click(screen.getByRole('menuitemradio', { name: 'Destaque' }));
 
     expect(onChange).toHaveBeenCalledWith('spotlight');
-    expect(screen.queryByRole('menuitemradio')).not.toBeInTheDocument();
   });
 
-  it('fecha com Escape', async () => {
-    render(<LayoutSelector layout="auto" onChange={vi.fn()} />);
-    await userEvent.click(screen.getByRole('button', { name: 'Mudar layout' }));
-    await userEvent.keyboard('{Escape}');
-    expect(screen.queryByRole('menuitemradio')).not.toBeInTheDocument();
+  it('no painel do celular as opções são de rádio', () => {
+    render(<LayoutOptions layout="auto" onChange={vi.fn()} mode="sheet" />);
+
+    const group = screen.getByRole('radiogroup', { name: 'Layout' });
+    expect(within(group).getAllByRole('radio')).toHaveLength(3);
   });
 });

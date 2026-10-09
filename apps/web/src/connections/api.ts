@@ -9,6 +9,9 @@ export type DeviceSummary = {
   speaker: string | null;
 };
 
+/** `type` vem do navigator.connection (`wifi`, `cellular`…); `speed`, do effectiveType (`4g`). */
+export type NetworkView = { type: string | null; speed: string | null };
+
 export type LiveConnection = {
   identity: string;
   name: string;
@@ -19,11 +22,19 @@ export type LiveConnection = {
   devices: DeviceSummary;
   path: string | null;
   client: Record<string, TelemetryValue> | null;
+  networkChanges: number;
+  /** Tipo e velocidade da rede segundo o navegador; nulo quando ele não informa. */
+  network: NetworkView | null;
   sample: SampleView | null;
+  /** O RTT das leituras dos últimos ~2 min, da mais antiga para a mais nova. */
+  recentRtt: Array<number | null>;
 };
 
 export type LiveConnectionRoom = {
+  /** O código da sala, que é o nome dela no LiveKit. */
   name: string;
+  /** O nome que deram à sala ao criá-la; nulo para sala sem cadastro. */
+  title?: string | null;
   sid: string;
   since: string;
   people: LiveConnection[];
@@ -49,6 +60,9 @@ export type ConnectionDetail = {
   devices: DeviceSummary;
   path: string | null;
   client: Record<string, TelemetryValue> | null;
+  /** Mascarada pela API (`187.45.1.x`): o IP inteiro nunca é guardado. */
+  publicNetwork: string | null;
+  networkChanges: number;
   events: TimelineEvent[];
   samples: SampleView[];
   samplesExpired: boolean;
@@ -107,4 +121,25 @@ export function fetchMeeting(roomSid: string): Promise<MeetingTimeline> {
 /** A rota da visão da reunião inteira no web. */
 export function meetingPath(roomSid: string): string {
   return `/meetings/${encodeURIComponent(roomSid)}`;
+}
+
+export type JoinFailureView = {
+  id: string;
+  at: string;
+  roomName: string;
+  identity: string;
+  name: string;
+  isGuest: boolean;
+  /** O reasonName do LiveKit (ServerUnreachable, Timeout…) ou o nome do erro. */
+  reason: string;
+  message: string | null;
+  elapsedMs: number | null;
+  online: boolean | null;
+  network: string | null;
+  client: Record<string, TelemetryValue> | null;
+};
+
+/** Quem tentou entrar nas últimas 24 h e não conectou ao servidor de vídeo. */
+export function fetchJoinFailures(): Promise<JoinFailureView[]> {
+  return get<JoinFailureView[]>('/api/admin/connections/join-failures');
 }

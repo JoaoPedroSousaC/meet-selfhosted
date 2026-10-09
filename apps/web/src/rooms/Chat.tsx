@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent, type JSX } from 'react';
+import { CloseIcon, SendIcon } from './icons';
 
 export type ChatMessage = {
   id?: string;
@@ -22,6 +23,19 @@ function time(timestamp: number): string {
   });
 }
 
+/**
+ * Os painéis laterais seguem o tema escuro da sala: um painel branco ao lado
+ * do vídeo ofuscava a reunião, e no celular, onde o painel cobre a tela toda,
+ * era um clarão a cada mensagem aberta.
+ */
+export const PANEL =
+  'flex h-full min-h-0 w-full shrink-0 flex-col overflow-hidden bg-[#2d2e31] text-[#e8eaed] sm:rounded-2xl lg:w-[360px]';
+
+export const PANEL_HEADER = 'flex min-h-14 shrink-0 items-center justify-between py-2 pr-2 pl-5';
+
+export const PANEL_CLOSE =
+  'flex h-11 w-11 items-center justify-center rounded-full text-[#9aa0a6] transition hover:bg-[#3c4043] hover:text-[#e8eaed] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8ab4f8]';
+
 export function Chat({ open, messages, sending, onSend, onClose }: Props): JSX.Element | null {
   const [text, setText] = useState('');
   const listEnd = useRef<HTMLDivElement>(null);
@@ -41,42 +55,29 @@ export function Chat({ open, messages, sending, onSend, onClose }: Props): JSX.E
   }
 
   return (
-    <aside className="flex h-full min-h-0 w-full shrink-0 flex-col rounded-lg bg-white lg:w-80">
-      <header className="flex items-center justify-between border-b border-slate-200 px-4 py-3">
-        <h2 className="text-base text-slate-800">Mensagens</h2>
-        <button
-          type="button"
-          aria-label="Fechar chat"
-          onClick={onClose}
-          className="flex h-8 w-8 items-center justify-center rounded-full text-slate-500 transition hover:bg-slate-100 focus-visible:ring-2 focus-visible:ring-[#1a73e8] focus-visible:outline-none"
-        >
-          <svg viewBox="0 0 24 24" className="h-5 w-5" aria-hidden="true">
-            <path
-              d="M19 6.4L17.6 5 12 10.6 6.4 5 5 6.4 10.6 12 5 17.6 6.4 19 12 13.4 17.6 19 19 17.6 13.4 12z"
-              fill="currentColor"
-            />
-          </svg>
+    <aside className={PANEL}>
+      <header className={PANEL_HEADER}>
+        <h2 className="text-base font-medium">Mensagens</h2>
+        <button type="button" aria-label="Fechar chat" onClick={onClose} className={PANEL_CLOSE}>
+          <CloseIcon />
         </button>
       </header>
 
-      <div className="scroll-slim flex-1 space-y-4 overflow-y-auto px-4 py-3">
-        {messages.length === 0 ? (
-          <p className="text-sm text-slate-500">
-            As mensagens só ficam visíveis para quem está na chamada e somem quando ela termina.
-          </p>
-        ) : (
-          messages.map((m) => (
-            <div key={m.id ?? m.timestamp}>
-              <p className="flex items-baseline gap-2">
-                <span className="text-sm font-medium text-slate-800">
-                  {m.from?.name || m.from?.identity}
-                </span>
-                <span className="text-xs text-slate-400">{time(m.timestamp)}</span>
-              </p>
-              <p className="text-sm break-words text-slate-700">{m.message}</p>
-            </div>
-          ))
-        )}
+      <div className="scroll-slim flex-1 space-y-4 overflow-y-auto px-5 pt-1 pb-3 text-sm">
+        {/* Fica no topo mesmo com a conversa andando: quem chega no meio da
+            reunião também precisa saber que o que escrever vai sumir. */}
+        <p className="rounded-[10px] bg-[#26272a] px-3 py-2.5 text-[12.5px] text-[#9aa0a6]">
+          As mensagens só ficam visíveis para quem está na chamada e somem quando ela termina.
+        </p>
+        {messages.map((m) => (
+          <div key={m.id ?? m.timestamp}>
+            <p className="flex items-baseline gap-2">
+              <span className="font-medium">{m.from?.name || m.from?.identity}</span>
+              <span className="text-xs text-[#9aa0a6]">{time(m.timestamp)}</span>
+            </p>
+            <p className="mt-0.5 break-words text-[#dadce0]">{m.message}</p>
+          </div>
+        ))}
         <div ref={listEnd} />
       </div>
 
@@ -84,23 +85,23 @@ export function Chat({ open, messages, sending, onSend, onClose }: Props): JSX.E
         <label htmlFor="message" className="sr-only">
           Mensagem
         </label>
-        <div className="flex items-center gap-2 rounded-full bg-slate-100 py-1 pr-1 pl-4">
+        <div className="flex min-h-12 items-center gap-1 rounded-full bg-[#3c4043] pr-1 pl-4 focus-within:ring-2 focus-within:ring-[#8ab4f8]">
+          {/* 16px no celular: abaixo disso o Safari do iPhone dá zoom na página
+              ao focar o campo, e a reunião fica cortada até a pessoa desfazer. */}
           <input
             id="message"
             value={text}
             onChange={(e) => setText(e.target.value)}
             placeholder="Enviar mensagem para todos"
-            className="min-w-0 flex-1 bg-transparent py-2 text-sm text-slate-800 placeholder:text-slate-500 focus:outline-none"
+            className="min-w-0 flex-1 bg-transparent py-2 text-base text-[#e8eaed] placeholder:text-[#9aa0a6] focus:outline-none sm:text-sm"
           />
           <button
             type="submit"
             aria-label="Enviar"
             disabled={sending}
-            className="flex h-9 w-9 items-center justify-center rounded-full text-[#1a73e8] transition hover:bg-white disabled:opacity-40 focus-visible:ring-2 focus-visible:ring-[#1a73e8] focus-visible:outline-none"
+            className="flex h-11 w-11 items-center justify-center rounded-full text-[#8ab4f8] transition hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-[#8ab4f8] disabled:opacity-40"
           >
-            <svg viewBox="0 0 24 24" className="h-5 w-5" aria-hidden="true">
-              <path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z" fill="currentColor" />
-            </svg>
+            <SendIcon />
           </button>
         </div>
       </form>

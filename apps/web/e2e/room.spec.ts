@@ -380,7 +380,7 @@ test('fixar alguém promove a pessoa ao palco', async ({ browser, request }) => 
   await expect(pageA.getByTestId('participant-tile')).toHaveCount(2, { timeout: 45_000 });
 
   await pageA.getByRole('button', { name: 'Abrir pessoas' }).click();
-  await expect(pageA.getByText('2 pessoas')).toBeVisible();
+  await expect(pageA.getByRole('heading', { name: 'Pessoas · 2' })).toBeVisible();
 
   await pageA
     .getByRole('button', { name: /^Fixar / })

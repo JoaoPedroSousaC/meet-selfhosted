@@ -17,7 +17,84 @@ describe('summarizeEvents', () => {
       lastConnectivity: null,
       lastQuality: null,
       lastReceivedAt: null,
+      hidden: false,
+      publicNetwork: null,
+      networkChanges: 0,
+      network: null,
     });
+  });
+
+  it('sem troca de rede, fica com a velocidade que o client_info informou', () => {
+    // O client_info só traz o effectiveType: o tipo (Wi-Fi, celular) só
+    // aparece quando o navegador avisa uma troca.
+    const summary = summarizeEvents([
+      event('client_info', { browser: 'Chrome 141', network: '4g' }, 0),
+    ]);
+    expect(summary.network).toEqual({ type: null, speed: '4g' });
+  });
+
+  it('a última troca de rede vale mais que o client_info', () => {
+    const summary = summarizeEvents([
+      event('client_info', { network: '4g' }, 0),
+      event(
+        'network_changed',
+        { fromType: null, toType: 'wifi', fromSpeed: '4g', toSpeed: '4g' },
+        30,
+      ),
+      event(
+        'network_changed',
+        { fromType: 'wifi', toType: 'cellular', fromSpeed: '4g', toSpeed: '3g' },
+        90,
+      ),
+    ]);
+    expect(summary.network).toEqual({ type: 'cellular', speed: '3g' });
+  });
+
+  it('entrar de novo recomeça a rede pelo client_info da entrada nova', () => {
+    const summary = summarizeEvents([
+      event(
+        'network_changed',
+        { fromType: null, toType: 'cellular', fromSpeed: '4g', toSpeed: '3g' },
+        0,
+      ),
+      event('client_info', { network: '4g' }, 60),
+    ]);
+    expect(summary.network).toEqual({ type: null, speed: '4g' });
+  });
+
+  it('navegador que não informa a rede fica sem rede conhecida', () => {
+    // Firefox e Safari não expõem navigator.connection.
+    expect(
+      summarizeEvents([event('client_info', { browser: 'Safari 18', network: null }, 0)]).network,
+    ).toBeNull();
+    expect(
+      summarizeEvents([event('network_changed', { toType: null, toSpeed: '' }, 0)]).network,
+    ).toBeNull();
+  });
+
+  it('fica com a última rede pública e conta as trocas, não a primeira vista', () => {
+    const summary = summarizeEvents([
+      event('public_network_changed', { from: null, to: '187.45.1.x' }, 0),
+      event('public_network_changed', { from: '187.45.1.x', to: '189.12.3.x' }, 60),
+      event('public_network_changed', { from: '189.12.3.x', to: '187.45.1.x' }, 120),
+    ]);
+    expect(summary.publicNetwork).toBe('187.45.1.x');
+    expect(summary.networkChanges).toBe(2);
+  });
+
+  it('sabe que a tela está fora de vista até ela voltar', () => {
+    expect(summarizeEvents([event('page_hidden', {}, 0)]).hidden).toBe(true);
+    expect(
+      summarizeEvents([event('page_hidden', {}, 0), event('page_visible', {}, 5)]).hidden,
+    ).toBe(false);
+  });
+
+  it('entrar de novo começa com a tela à vista', () => {
+    // Fechar o app em segundo plano não manda page_visible: a próxima entrada
+    // não pode herdar a tela escondida da anterior.
+    expect(
+      summarizeEvents([event('page_hidden', {}, 0), event('client_info', {}, 60)]).hidden,
+    ).toBe(false);
   });
 
   it('fica com o último aparelho de cada tipo', () => {

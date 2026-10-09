@@ -15,6 +15,9 @@ export type StoredEvent = {
 
 export type DeviceSummary = Record<TelemetryDeviceKind, string | null>;
 
+/** O que o navegador diz da rede: tipo (`wifi`, `cellular`…) e classe de velocidade (`4g`). */
+export type NetworkSummary = { type: string | null; speed: string | null };
+
 export type EventSummary = {
   devices: DeviceSummary;
   drops: number;
@@ -23,6 +26,14 @@ export type EventSummary = {
   lastConnectivity: TelemetryEventType | null;
   lastQuality: string | null;
   lastReceivedAt: Date | null;
+  /** A tela saiu de vista (page_hidden) e ainda não voltou. */
+  hidden: boolean;
+  /** A rede pública mais recente, já mascarada (`187.45.1.x`). */
+  publicNetwork: string | null;
+  /** Quantas vezes a rede pública mudou — a primeira vista não conta. */
+  networkChanges: number;
+  /** A rede de agora segundo o navegador; nulo quando ele não informa (Firefox, Safari). */
+  network: NetworkSummary | null;
 };
 
 const CONNECTIVITY: readonly TelemetryEventType[] = [
@@ -43,6 +54,10 @@ function text(value: TelemetryValue | undefined): string | null {
   return typeof value === 'string' && value !== '' ? value : null;
 }
 
+function network(type: string | null, speed: string | null): NetworkSummary | null {
+  return type || speed ? { type, speed } : null;
+}
+
 function deviceKind(value: TelemetryValue | undefined): TelemetryDeviceKind | null {
   return TELEMETRY_DEVICE_KINDS.find((kind) => kind === value) ?? null;
 }
@@ -60,6 +75,10 @@ export function summarizeEvents(events: StoredEvent[]): EventSummary {
     lastConnectivity: null,
     lastQuality: null,
     lastReceivedAt: null,
+    hidden: false,
+    publicNetwork: null,
+    networkChanges: 0,
+    network: null,
   };
 
   for (const event of events) {
@@ -82,12 +101,30 @@ export function summarizeEvents(events: StoredEvent[]): EventSummary {
         // Entrada nova: o que estava pendente da sessão anterior (um
         // "reconectando" que nunca voltou) não vale mais.
         summary.lastConnectivity = null;
+        // E começa à vista: fechar o app escondido não avisa a volta.
+        summary.hidden = false;
+        // A rede também recomeça: o client_info só sabe a velocidade, e o tipo
+        // da entrada anterior pode já não valer.
+        summary.network = network(null, text(data['network']));
         break;
       case 'disconnected':
         summary.lastConnectivity = null;
         break;
+      case 'page_hidden':
+        summary.hidden = true;
+        break;
+      case 'page_visible':
+        summary.hidden = false;
+        break;
+      case 'public_network_changed':
+        summary.publicNetwork = text(data['to']);
+        if (text(data['from'])) summary.networkChanges += 1;
+        break;
       case 'quality_changed':
         summary.lastQuality = text(data['quality']);
+        break;
+      case 'network_changed':
+        summary.network = network(text(data['toType']), text(data['toSpeed']));
         break;
       case 'path_changed':
         summary.path = text(data['to']);
