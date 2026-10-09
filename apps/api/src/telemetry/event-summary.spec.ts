@@ -17,7 +17,35 @@ describe('summarizeEvents', () => {
       lastConnectivity: null,
       lastQuality: null,
       lastReceivedAt: null,
+      hidden: false,
+      publicNetwork: null,
+      networkChanges: 0,
     });
+  });
+
+  it('fica com a última rede pública e conta as trocas, não a primeira vista', () => {
+    const summary = summarizeEvents([
+      event('public_network_changed', { from: null, to: '187.45.1.x' }, 0),
+      event('public_network_changed', { from: '187.45.1.x', to: '189.12.3.x' }, 60),
+      event('public_network_changed', { from: '189.12.3.x', to: '187.45.1.x' }, 120),
+    ]);
+    expect(summary.publicNetwork).toBe('187.45.1.x');
+    expect(summary.networkChanges).toBe(2);
+  });
+
+  it('sabe que a tela está fora de vista até ela voltar', () => {
+    expect(summarizeEvents([event('page_hidden', {}, 0)]).hidden).toBe(true);
+    expect(
+      summarizeEvents([event('page_hidden', {}, 0), event('page_visible', {}, 5)]).hidden,
+    ).toBe(false);
+  });
+
+  it('entrar de novo começa com a tela à vista', () => {
+    // Fechar o app em segundo plano não manda page_visible: a próxima entrada
+    // não pode herdar a tela escondida da anterior.
+    expect(
+      summarizeEvents([event('page_hidden', {}, 0), event('client_info', {}, 60)]).hidden,
+    ).toBe(false);
   });
 
   it('fica com o último aparelho de cada tipo', () => {

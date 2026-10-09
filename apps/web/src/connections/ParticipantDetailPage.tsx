@@ -15,6 +15,7 @@ import {
   formatKbps,
   formatMs,
   formatPercent,
+  formatTimes,
   summarizeSamples,
 } from './format';
 import { LineChart, SERIES_COLORS } from './LineChart';
@@ -173,6 +174,14 @@ function Detail({ detail }: { detail: ConnectionDetail }): JSX.Element {
           <Fact
             label="Caminho da mídia"
             value={detail.path ? (PATH_LABEL[detail.path] ?? detail.path) : null}
+          />
+          <Fact
+            label="Rede pública"
+            value={
+              detail.publicNetwork && detail.networkChanges > 0
+                ? `${detail.publicNetwork} · trocou ${formatTimes(detail.networkChanges)}`
+                : detail.publicNetwork
+            }
           />
           <Fact label="Microfone" value={detail.devices.microphone} />
           <Fact label="Câmera" value={detail.devices.camera} />

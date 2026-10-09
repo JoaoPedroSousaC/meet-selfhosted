@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { TelemetryBatch } from '@meet/shared';
-import { sendTelemetry } from './api';
+import { sendJoinFailure, sendTelemetry } from './api';
 
 const batch: TelemetryBatch = {
   sentAt: '2026-10-01T15:00:00.000Z',
@@ -78,5 +78,33 @@ describe('sendTelemetry', () => {
   it('falha de rede vira retry', async () => {
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')));
     await expect(sendTelemetry('tok', batch, false)).resolves.toBe('retry');
+  });
+});
+
+describe('sendJoinFailure', () => {
+  const report = {
+    reason: 'ServerUnreachable',
+    message: 'could not establish signal connection',
+    elapsedMs: 15_000,
+    online: true,
+    client: { browser: 'Chrome 141' },
+  };
+
+  it('relata a tentativa que falhou, autenticada pelo token de telemetria', async () => {
+    const fetchMock = respond(204);
+
+    await sendJoinFailure('tok', report);
+
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe('/api/telemetry/join-failure');
+    expect(init.method).toBe('POST');
+    expect((init.headers as Record<string, string>)['Authorization']).toBe('Bearer tok');
+    expect(JSON.parse(init.body as string)).toEqual(report);
+  });
+
+  it('nunca lança: quem chama está mostrando o erro de conexão', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')));
+
+    await expect(sendJoinFailure('tok', report)).resolves.toBeUndefined();
   });
 });

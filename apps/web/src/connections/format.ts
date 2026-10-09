@@ -5,6 +5,7 @@ export const STATUS_LABEL: Record<ConnectionStatus, string> = {
   boa: 'Boa',
   instavel: 'Instável',
   caiu: 'Caiu',
+  'segundo-plano': 'Em segundo plano',
   'sem-telemetria': 'Sem telemetria',
 };
 
@@ -13,7 +14,21 @@ export const STATUS_COLOR: Record<ConnectionStatus, string> = {
   boa: '#0ca30c',
   instavel: '#fab219',
   caiu: '#d03b3b',
+  // Azul: não é problema de rede, e precisa se separar do cinza de sem-telemetria.
+  'segundo-plano': '#6f8fe8',
   'sem-telemetria': '#898781',
+};
+
+/** O `reasonName` do ConnectionError do LiveKit, dito para um admin. */
+export const JOIN_FAILURE_REASON: Record<string, string> = {
+  ServerUnreachable: 'servidor inalcançável — rede ou firewall bloqueando',
+  Timeout: 'tempo esgotado ao conectar',
+  WebSocket: 'não abriu a conexão com o servidor',
+  NotAllowed: 'acesso negado pelo servidor',
+  InternalError: 'erro interno ao conectar',
+  Cancelled: 'tentativa cancelada',
+  LeaveRequest: 'o servidor recusou a entrada',
+  ServiceNotFound: 'serviço de vídeo não encontrado',
 };
 
 export const PATH_LABEL: Record<string, string> = {
@@ -39,6 +54,10 @@ export function formatPercent(value: number | null): string {
 export function formatKbps(value: number | null): string {
   if (value === null) return EMPTY;
   return value >= 1000 ? `${decimal(value / 1000)} Mbps` : `${value} kbps`;
+}
+
+export function formatTimes(count: number): string {
+  return `${count} ${count === 1 ? 'vez' : 'vezes'}`;
 }
 
 export function formatAgo(iso: string | null, now: number): string | null {

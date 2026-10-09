@@ -41,6 +41,8 @@ function detail(over: Record<string, unknown> = {}): Record<string, unknown> {
     devices: { microphone: 'xpto', camera: null, speaker: 'Alto-falantes' },
     path: 'relay',
     client: { browser: 'Chrome 126', os: 'macOS', mobile: false },
+    publicNetwork: null,
+    networkChanges: 0,
     events: [
       {
         id: 'e1',
@@ -90,6 +92,20 @@ describe('ParticipantDetailPage', () => {
     expect(screen.getByText('Relay (TURN)')).toBeInTheDocument();
     expect(screen.getByText('xpto')).toBeInTheDocument();
     expect(screen.getByText('Alto-falantes')).toBeInTheDocument();
+  });
+
+  it('mostra a rede pública e quantas vezes a pessoa trocou de rede', async () => {
+    respond(200, detail({ publicNetwork: '189.12.3.x', networkChanges: 2 }));
+    renderPage();
+
+    expect(await screen.findByText('189.12.3.x · trocou 2 vezes')).toBeInTheDocument();
+  });
+
+  it('com a rede pública de sempre, não fala em troca', async () => {
+    respond(200, detail({ publicNetwork: '187.45.1.x', networkChanges: 0 }));
+    renderPage();
+
+    expect(await screen.findByText('187.45.1.x')).toBeInTheDocument();
   });
 
   it('conta a linha do tempo em frases', async () => {

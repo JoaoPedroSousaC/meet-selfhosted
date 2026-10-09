@@ -28,6 +28,7 @@ export type LiveConnection = {
   devices: DeviceSummary;
   path: string | null;
   client: Record<string, TelemetryValue> | null;
+  networkChanges: number;
   sample: SampleView | null;
 };
 
@@ -59,6 +60,9 @@ export type ConnectionDetail = {
   devices: DeviceSummary;
   path: string | null;
   client: Record<string, TelemetryValue> | null;
+  /** A rede pública mais recente, mascarada: o IP inteiro nunca é guardado. */
+  publicNetwork: string | null;
+  networkChanges: number;
   events: TimelineEvent[];
   samples: SampleView[];
   /** Não há amostras porque a retenção já as apagou — não porque faltou coleta. */
@@ -144,6 +148,7 @@ export class ConnectionsService {
                   lastReportAt,
                   lastConnectivity: summary.lastConnectivity,
                   quality: sample?.quality ?? summary.lastQuality,
+                  hidden: summary.hidden,
                   now,
                 }),
                 lastReportAt: lastReportAt?.toISOString() ?? null,
@@ -151,6 +156,7 @@ export class ConnectionsService {
                 devices: summary.devices,
                 path: summary.path,
                 client: summary.client,
+                networkChanges: summary.networkChanges,
                 sample: sample ? toSampleView(sample) : null,
               };
             }),
@@ -211,6 +217,8 @@ export class ConnectionsService {
       devices: summary.devices,
       path: summary.path,
       client: summary.client,
+      publicNetwork: summary.publicNetwork,
+      networkChanges: summary.networkChanges,
       events: events.map((e) => ({
         id: e.id,
         type: e.type,

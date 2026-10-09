@@ -19,6 +19,7 @@ export type LiveConnection = {
   devices: DeviceSummary;
   path: string | null;
   client: Record<string, TelemetryValue> | null;
+  networkChanges: number;
   sample: SampleView | null;
 };
 
@@ -49,6 +50,9 @@ export type ConnectionDetail = {
   devices: DeviceSummary;
   path: string | null;
   client: Record<string, TelemetryValue> | null;
+  /** Mascarada pela API (`187.45.1.x`): o IP inteiro nunca é guardado. */
+  publicNetwork: string | null;
+  networkChanges: number;
   events: TimelineEvent[];
   samples: SampleView[];
   samplesExpired: boolean;
@@ -107,4 +111,25 @@ export function fetchMeeting(roomSid: string): Promise<MeetingTimeline> {
 /** A rota da visão da reunião inteira no web. */
 export function meetingPath(roomSid: string): string {
   return `/meetings/${encodeURIComponent(roomSid)}`;
+}
+
+export type JoinFailureView = {
+  id: string;
+  at: string;
+  roomName: string;
+  identity: string;
+  name: string;
+  isGuest: boolean;
+  /** O reasonName do LiveKit (ServerUnreachable, Timeout…) ou o nome do erro. */
+  reason: string;
+  message: string | null;
+  elapsedMs: number | null;
+  online: boolean | null;
+  network: string | null;
+  client: Record<string, TelemetryValue> | null;
+};
+
+/** Quem tentou entrar nas últimas 24 h e não conectou ao servidor de vídeo. */
+export function fetchJoinFailures(): Promise<JoinFailureView[]> {
+  return get<JoinFailureView[]>('/api/admin/connections/join-failures');
 }

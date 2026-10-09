@@ -5,18 +5,24 @@ import { NameWithOrigin } from '../dashboard/DashboardPage';
 import {
   detailPath,
   meetingPath,
+  fetchJoinFailures,
   fetchLiveConnections,
+  type JoinFailureView,
   type LiveConnection,
   type LiveConnectionRoom,
 } from './api';
 import {
+  JOIN_FAILURE_REASON,
   STATUS_COLOR,
   STATUS_LABEL,
   clientLabel,
   formatAgo,
+  formatDuration,
+  formatHourMinute,
   formatKbps,
   formatMs,
   formatPercent,
+  formatTimes,
 } from './format';
 
 const POLL_INTERVAL_MS = 5000;
@@ -33,7 +39,8 @@ const COLUMNS = [
 ];
 
 function Status({ person, now }: { person: LiveConnection; now: number }): JSX.Element {
-  const ago = person.status === 'caiu' ? formatAgo(person.lastReportAt, now) : null;
+  const silent = person.status === 'caiu' || person.status === 'segundo-plano';
+  const ago = silent ? formatAgo(person.lastReportAt, now) : null;
   return (
     <span className="flex flex-col gap-0.5">
       <span className="flex items-center gap-2 text-[#e8eaed]">
@@ -44,7 +51,11 @@ function Status({ person, now }: { person: LiveConnection; now: number }): JSX.E
         />
         {STATUS_LABEL[person.status]}
       </span>
-      {ago && <span className="text-xs text-gray-400">{`sem reporte há ${ago}`}</span>}
+      {ago && (
+        <span className="text-xs text-gray-400">
+          {person.status === 'segundo-plano' ? `fora da tela há ${ago}` : `sem reporte há ${ago}`}
+        </span>
+      )}
     </span>
   );
 }
@@ -71,6 +82,9 @@ function PersonRow({
           <NameWithOrigin person={person} />
         </Link>
         {client && <div className="text-xs text-gray-400">{client}</div>}
+        {person.networkChanges > 0 && (
+          <div className="text-xs text-gray-400">{`trocou de rede ${formatTimes(person.networkChanges)}`}</div>
+        )}
       </td>
       <td className="py-2.5 pr-4">
         <Status person={person} now={now} />
@@ -136,8 +150,56 @@ function RoomCard({ room, now }: { room: LiveConnectionRoom; now: number }): JSX
   );
 }
 
+function JoinFailures({ failures }: { failures: JoinFailureView[] }): JSX.Element {
+  return (
+    <section aria-labelledby="falhas-ao-entrar" className="rounded-xl border border-[#333] bg-[#1a1a1a] p-5">
+      <header className="mb-3 flex flex-col gap-1">
+        <h2 id="falhas-ao-entrar" className="text-[#e8eaed]">
+          Não conseguiram entrar · últimas 24 h
+        </h2>
+        <p className="text-sm text-gray-400">
+          Chegaram até a API, mas não ao servidor de vídeo. Muitas falhas da mesma rede costumam ser
+          firewall ou VPN.
+        </p>
+      </header>
+      <ol className="divide-y divide-[#333]">
+        {failures.map((failure) => {
+          const details = [
+            clientLabel(failure.client),
+            failure.network ? `rede ${failure.network}` : null,
+            failure.online === false ? 'navegador sem rede' : null,
+          ].filter((part): part is string => part !== null);
+
+          return (
+            <li key={failure.id} className="flex flex-wrap gap-x-4 gap-y-1 py-2.5 text-sm">
+              <time dateTime={failure.at} className="w-12 shrink-0 text-gray-400 tabular-nums">
+                {formatHourMinute(failure.at)}
+              </time>
+              <span className="min-w-0 flex-1">
+                <span className="flex flex-wrap items-center gap-x-2">
+                  <NameWithOrigin person={failure} />
+                  <span className="font-mono text-xs text-gray-400">{failure.roomName}</span>
+                </span>
+                <span className="block text-[#e8eaed]">
+                  {JOIN_FAILURE_REASON[failure.reason] ?? failure.reason}
+                  {failure.elapsedMs !== null &&
+                    ` · desistiu depois de ${formatDuration(failure.elapsedMs)}`}
+                </span>
+                {details.length > 0 && (
+                  <span className="block text-xs text-gray-400">{details.join(' · ')}</span>
+                )}
+              </span>
+            </li>
+          );
+        })}
+      </ol>
+    </section>
+  );
+}
+
 export function ConnectionsPage(): JSX.Element {
   const [rooms, setRooms] = useState<LiveConnectionRoom[] | null>(null);
+  const [failures, setFailures] = useState<JoinFailureView[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
 
@@ -146,9 +208,15 @@ export function ConnectionsPage(): JSX.Element {
 
     async function refresh(): Promise<void> {
       try {
-        const live = await fetchLiveConnections();
+        // As falhas são um complemento: se só elas falharem, o ao vivo segue
+        // na tela com a última lista que chegou.
+        const [live, failed] = await Promise.all([
+          fetchLiveConnections(),
+          fetchJoinFailures().catch(() => null),
+        ]);
         if (!active) return;
         setRooms(live);
+        if (failed) setFailures(failed);
         setNow(Date.now());
         setError(null);
       } catch (e) {
@@ -192,6 +260,8 @@ export function ConnectionsPage(): JSX.Element {
         )}
 
         {rooms?.map((room) => <RoomCard key={room.sid} room={room} now={now} />)}
+
+        {failures.length > 0 && <JoinFailures failures={failures} />}
       </div>
     </SidebarLayout>
   );

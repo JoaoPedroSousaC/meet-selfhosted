@@ -15,10 +15,17 @@ vi.mock('../auth/AuthContext', () => ({
   AuthProvider: ({ children }: { children: ReactNode }) => children,
 }));
 
-function mockFetch(status: number, body: unknown): void {
+function mockFetch(status: number, body: unknown, failures: unknown = []): void {
+  // A página pede as duas coisas: quem está em reunião e quem não conseguiu entrar.
   vi.stubGlobal(
     'fetch',
-    vi.fn().mockResolvedValue({ ok: status < 400, status, json: () => Promise.resolve(body) }),
+    vi.fn().mockImplementation((url: string) =>
+      Promise.resolve(
+        url.endsWith('/join-failures')
+          ? { ok: true, status: 200, json: () => Promise.resolve(failures) }
+          : { ok: status < 400, status, json: () => Promise.resolve(body) },
+      ),
+    ),
   );
 }
 
@@ -108,6 +115,39 @@ describe('ConnectionsPage', () => {
     expect(visitor.getByText('3')).toBeInTheDocument();
   });
 
+  it('avisa quem trocou de rede durante a reunião', async () => {
+    const rooms = liveRooms() as Array<{ people: Array<Record<string, unknown>> }>;
+    const ana = rooms[0]?.people[0];
+    if (ana) ana['networkChanges'] = 3;
+    mockFetch(200, rooms);
+    renderPage();
+
+    const row = within(await screen.findByRole('row', { name: /Ana/ }));
+    expect(row.getByText('trocou de rede 3 vezes')).toBeInTheDocument();
+  });
+
+  it('diz que quem está em segundo plano saiu da tela, e há quanto tempo', async () => {
+    const rooms = liveRooms() as Array<{ people: Array<Record<string, unknown>> }>;
+    rooms[0]?.people.push({
+      identity: 'u4',
+      name: 'Carla',
+      isGuest: false,
+      status: 'segundo-plano',
+      lastReportAt: new Date(Date.now() - 50_000).toISOString(),
+      drops: 0,
+      devices: noDevices,
+      path: null,
+      client: null,
+      sample: null,
+    });
+    mockFetch(200, rooms);
+    renderPage();
+
+    const carla = within(await screen.findByRole('row', { name: /Carla/ }));
+    expect(carla.getByText('Em segundo plano')).toBeInTheDocument();
+    expect(carla.getByText(/fora da tela há \d+ s/)).toBeInTheDocument();
+  });
+
   it('mostra travessão para quem não tem telemetria', async () => {
     mockFetch(200, liveRooms());
     renderPage();
@@ -155,5 +195,39 @@ describe('ConnectionsPage', () => {
       'href',
       '/meetings/RM_1',
     );
+  });
+
+  it('lista quem não conseguiu entrar nas últimas 24 h, com o motivo em português', async () => {
+    mockFetch(200, [], [
+      {
+        id: 'f1',
+        at: new Date().toISOString(),
+        roomName: 'abc-defg-hij',
+        identity: 'guest:xyz',
+        name: 'Carla',
+        isGuest: true,
+        reason: 'ServerUnreachable',
+        message: 'could not establish signal connection',
+        elapsedMs: 15_000,
+        online: true,
+        network: '187.45.1.x',
+        client: { browser: 'Chrome 141', os: 'Windows', mobile: false },
+      },
+    ]);
+    renderPage();
+
+    const section = within(await screen.findByRole('region', { name: /Não conseguiram entrar/ }));
+    expect(section.getByText('Carla')).toBeInTheDocument();
+    expect(section.getByText(/servidor inalcançável/)).toBeInTheDocument();
+    expect(section.getByText(/desistiu depois de 15 s/)).toBeInTheDocument();
+    expect(section.getByText(/Chrome 141 · Windows · rede 187\.45\.1\.x/)).toBeInTheDocument();
+  });
+
+  it('sem ninguém barrado, não mostra a seção', async () => {
+    mockFetch(200, liveRooms());
+    renderPage();
+
+    await screen.findByRole('row', { name: /Ana/ });
+    expect(screen.queryByRole('region', { name: /Não conseguiram entrar/ })).not.toBeInTheDocument();
   });
 });

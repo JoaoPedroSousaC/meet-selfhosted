@@ -23,6 +23,12 @@ export type EventSummary = {
   lastConnectivity: TelemetryEventType | null;
   lastQuality: string | null;
   lastReceivedAt: Date | null;
+  /** A tela saiu de vista (page_hidden) e ainda não voltou. */
+  hidden: boolean;
+  /** A rede pública mais recente, já mascarada (`187.45.1.x`). */
+  publicNetwork: string | null;
+  /** Quantas vezes a rede pública mudou — a primeira vista não conta. */
+  networkChanges: number;
 };
 
 const CONNECTIVITY: readonly TelemetryEventType[] = [
@@ -60,6 +66,9 @@ export function summarizeEvents(events: StoredEvent[]): EventSummary {
     lastConnectivity: null,
     lastQuality: null,
     lastReceivedAt: null,
+    hidden: false,
+    publicNetwork: null,
+    networkChanges: 0,
   };
 
   for (const event of events) {
@@ -82,9 +91,21 @@ export function summarizeEvents(events: StoredEvent[]): EventSummary {
         // Entrada nova: o que estava pendente da sessão anterior (um
         // "reconectando" que nunca voltou) não vale mais.
         summary.lastConnectivity = null;
+        // E começa à vista: fechar o app escondido não avisa a volta.
+        summary.hidden = false;
         break;
       case 'disconnected':
         summary.lastConnectivity = null;
+        break;
+      case 'page_hidden':
+        summary.hidden = true;
+        break;
+      case 'page_visible':
+        summary.hidden = false;
+        break;
+      case 'public_network_changed':
+        summary.publicNetwork = text(data['to']);
+        if (text(data['from'])) summary.networkChanges += 1;
         break;
       case 'quality_changed':
         summary.lastQuality = text(data['quality']);

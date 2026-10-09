@@ -4,6 +4,7 @@ import { NestFactory } from '@nestjs/core';
 import { ConfigService } from '@nestjs/config';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { AppModule } from './app.module';
+import { configureProxy } from './proxy';
 import type { Env } from './config/env.schema';
 
 async function bootstrap(): Promise<void> {
@@ -15,6 +16,7 @@ async function bootstrap(): Promise<void> {
   // verificação de assinatura falha com 401.
   app.useBodyParser('json', { type: ['application/json', 'application/webhook+json'] });
 
+  configureProxy(app);
   app.use(cookieParser());
   const config = app.get(ConfigService<Env, true>);
   await app.listen(config.get('PORT', { infer: true }));

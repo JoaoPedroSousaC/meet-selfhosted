@@ -35,6 +35,20 @@ describe('describeEvent', () => {
     expect(text('reconnected', { durationMs: null })).toBe('reconectou');
   });
 
+  it('rede pública, vista pela API', () => {
+    expect(text('public_network_changed', { from: null, to: '187.45.1.x' })).toBe(
+      'rede pública: 187.45.1.x',
+    );
+    expect(text('public_network_changed', { from: '187.45.1.x', to: '189.12.3.x' })).toBe(
+      'trocou de rede: 187.45.1.x → 189.12.3.x',
+    );
+  });
+
+  it('tela fora de vista e de volta', () => {
+    expect(text('page_hidden')).toBe('saiu da tela — app em segundo plano ou aba escondida');
+    expect(text('page_visible')).toBe('voltou para a tela');
+  });
+
   it('rede do navegador', () => {
     expect(text('network_offline')).toBe('navegador ficou sem rede');
     expect(text('network_online')).toBe('rede do navegador voltou');

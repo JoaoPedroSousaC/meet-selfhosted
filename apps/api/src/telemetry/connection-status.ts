@@ -9,6 +9,8 @@ export type StatusInput = {
   /** O último entre reconnecting, reconnected, network_offline, network_online. */
   lastConnectivity: TelemetryEventType | null;
   quality: string | null;
+  /** A última notícia da tela foi page_hidden. */
+  hidden?: boolean;
   now: Date;
 };
 
@@ -17,7 +19,11 @@ export function deriveStatus(input: StatusInput): ConnectionStatus {
   if (input.lastConnectivity === 'reconnecting' || input.lastConnectivity === 'network_offline') {
     return 'caiu';
   }
-  if (input.now.getTime() - input.lastReportAt.getTime() > STALE_AFTER_MS) return 'caiu';
+  // Silêncio depois de a tela sair de vista é o navegador congelando a aba
+  // (celular), não a rede caindo.
+  if (input.now.getTime() - input.lastReportAt.getTime() > STALE_AFTER_MS) {
+    return input.hidden ? 'segundo-plano' : 'caiu';
+  }
   if (input.quality === 'poor' || input.quality === 'lost') return 'instavel';
   return 'boa';
 }

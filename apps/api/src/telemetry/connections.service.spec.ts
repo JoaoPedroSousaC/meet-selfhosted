@@ -146,6 +146,14 @@ describe('ConnectionsService.live', () => {
     expect(room?.people[0]?.status).toBe('caiu');
   });
 
+  it('marca segundo-plano quem parou de reportar depois de a tela sair de vista', async () => {
+    inTheRoom('u-ana');
+    await sample('u-ana', 45, { quality: 'good' });
+    await event('u-ana', 'page_hidden', {}, 42);
+    const [room] = await service.live(NOW);
+    expect(room?.people[0]?.status).toBe('segundo-plano');
+  });
+
   it('marca instavel quem reporta qualidade ruim', async () => {
     inTheRoom('u-ana');
     await sample('u-ana', 5, { quality: 'poor' });
@@ -191,6 +199,19 @@ describe('ConnectionsService.detail', () => {
     expect(detail.samples.map((s) => s.rttMs)).toEqual([99, 42]);
     expect(detail.drops).toBe(1);
     expect(detail.samplesExpired).toBe(false);
+  });
+
+  it('diz a rede pública atual e quantas vezes a pessoa trocou de rede', async () => {
+    await event('u-ana', 'public_network_changed', { from: null, to: '187.45.1.x' }, 120);
+    await event('u-ana', 'public_network_changed', { from: '187.45.1.x', to: '189.12.3.x' }, 60);
+
+    const detail = await service.detail(SID, 'u-ana', NOW);
+    inTheRoom('u-ana');
+    const [room] = await service.live(NOW);
+
+    expect(detail.publicNetwork).toBe('189.12.3.x');
+    expect(detail.networkChanges).toBe(1);
+    expect(room?.people[0]?.networkChanges).toBe(1);
   });
 
   it('responde 404 quando não há nada dessa pessoa nessa reunião', async () => {

@@ -133,3 +133,57 @@ describe('TelemetryService', () => {
     expect(await prisma.participantSample.count({ where: { roomSid: ROOM_SID } })).toBe(1);
   });
 });
+
+describe('TelemetryService — rede pública', () => {
+  // Um serviço novo por teste: a última rede vista fica em memória, e o que
+  // um teste viu não pode vazar para o outro.
+  const fresh = (): TelemetryService => new TelemetryService(prisma as unknown as PrismaService);
+  const later = (seconds: number): Date => new Date(NOW.getTime() + seconds * 1000);
+
+  async function networks(): Promise<unknown[]> {
+    const rows = await prisma.participantEvent.findMany({
+      where: { roomSid: ROOM_SID, type: 'public_network_changed' },
+      orderBy: { occurredAt: 'asc' },
+    });
+    return rows.map((row) => row.data);
+  }
+
+  it('registra a rede na primeira vez que a vê, sem guardar o IP inteiro', async () => {
+    await fresh().ingest(claims, batch(), NOW, '187.45.1.203');
+
+    expect(await networks()).toEqual([{ from: null, to: '187.45.1.x' }]);
+  });
+
+  it('registra a troca quando o IP passa para outra rede', async () => {
+    const service = fresh();
+    await service.ingest(claims, batch(), NOW, '187.45.1.203');
+    await service.ingest(claims, batch(), later(10), '189.12.3.40');
+
+    expect(await networks()).toEqual([
+      { from: null, to: '187.45.1.x' },
+      { from: '187.45.1.x', to: '189.12.3.x' },
+    ]);
+  });
+
+  it('não repete enquanto a rede é a mesma', async () => {
+    // A operadora troca o último número sem a pessoa mudar de rede.
+    const service = fresh();
+    await service.ingest(claims, batch(), NOW, '187.45.1.203');
+    await service.ingest(claims, batch(), later(10), '187.45.1.17');
+
+    expect(await networks()).toHaveLength(1);
+  });
+
+  it('lembra da rede depois que a API reinicia', async () => {
+    await fresh().ingest(claims, batch(), NOW, '187.45.1.203');
+    await fresh().ingest(claims, batch(), later(10), '187.45.1.203');
+
+    expect(await networks()).toHaveLength(1);
+  });
+
+  it('sem IP, não registra rede', async () => {
+    await fresh().ingest(claims, batch(), NOW);
+
+    expect(await networks()).toEqual([]);
+  });
+});

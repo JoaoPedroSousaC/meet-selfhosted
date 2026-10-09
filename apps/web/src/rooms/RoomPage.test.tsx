@@ -1,18 +1,31 @@
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { RoomPage } from './RoomPage';
 
+type RoomProps = { onError?: (error: Error) => void; onConnected?: () => void };
+
+// As props da última sala montada: é por elas que o teste simula o LiveKit
+// conectando ou falhando.
+const lastRoom = vi.hoisted(() => ({ props: null as RoomProps | null }));
+
 // A conexão real com o SFU é coberta pelo E2E; aqui verificamos o fluxo:
 // pré-sala -> pedir token -> montar a sala.
 vi.mock('@livekit/components-react', () => ({
-  LiveKitRoom: ({ children, token }: { children: ReactNode; token: string }) => (
-    <div data-testid="livekit-room" data-token={token}>
-      {children}
-    </div>
-  ),
+  LiveKitRoom: ({
+    children,
+    token,
+    ...props
+  }: { children: ReactNode; token: string } & RoomProps) => {
+    lastRoom.props = props;
+    return (
+      <div data-testid="livekit-room" data-token={token}>
+        {children}
+      </div>
+    );
+  },
   RoomAudioRenderer: () => null,
   useTracks: () => [],
   useIsSpeaking: () => false,
@@ -151,5 +164,72 @@ describe('RoomPage', () => {
 
     expect(await screen.findByText('Sala não encontrada')).toBeInTheDocument();
     vi.unstubAllGlobals();
+  });
+
+  describe('quando a conexão com a reunião falha', () => {
+    function stubFetch(): ReturnType<typeof vi.fn> {
+      const fetchMock = vi.fn().mockImplementation((url: string) =>
+        Promise.resolve(
+          url.includes('join-failure')
+            ? { ok: true, status: 204, json: () => Promise.resolve(null) }
+            : {
+                ok: true,
+                status: 200,
+                json: () =>
+                  Promise.resolve({
+                    token: 'jwt-do-livekit',
+                    wsUrl: 'ws://localhost:7880',
+                    telemetryToken: 'tok-telemetria',
+                  }),
+              },
+        ),
+      );
+      vi.stubGlobal('fetch', fetchMock);
+      return fetchMock;
+    }
+
+    function connectionError(): Error {
+      return Object.assign(new Error('could not establish signal connection'), {
+        name: 'ConnectionError',
+        reasonName: 'ServerUnreachable',
+      });
+    }
+
+    it('explica, relata a tentativa e deixa tentar de novo', async () => {
+      const fetchMock = stubFetch();
+      renderComponent();
+      (await screen.findByRole('button', { name: 'Entrar na sala' })).click();
+      await screen.findByTestId('livekit-room');
+
+      act(() => lastRoom.props?.onError?.(connectionError()));
+
+      expect(await screen.findByText('Não foi possível conectar à reunião')).toBeInTheDocument();
+      const report = fetchMock.mock.calls.find(([url]) => String(url).includes('join-failure'));
+      expect(report?.[0]).toBe('/api/telemetry/join-failure');
+      expect(JSON.parse((report?.[1] as RequestInit).body as string)).toMatchObject({
+        reason: 'ServerUnreachable',
+      });
+
+      await userEvent.click(screen.getByRole('button', { name: 'Tentar de novo' }));
+      expect(await screen.findByTestId('livekit-room')).toBeInTheDocument();
+      vi.unstubAllGlobals();
+    });
+
+    it('erro depois de conectar não é falha de entrada', async () => {
+      // O LiveKit usa o mesmo onError quando falha publicar o microfone.
+      const fetchMock = stubFetch();
+      renderComponent();
+      (await screen.findByRole('button', { name: 'Entrar na sala' })).click();
+      await screen.findByTestId('livekit-room');
+
+      act(() => {
+        lastRoom.props?.onConnected?.();
+        lastRoom.props?.onError?.(new Error('NotAllowedError'));
+      });
+
+      expect(screen.queryByText('Não foi possível conectar à reunião')).not.toBeInTheDocument();
+      expect(fetchMock.mock.calls.some(([url]) => String(url).includes('join-failure'))).toBe(false);
+      vi.unstubAllGlobals();
+    });
   });
 });

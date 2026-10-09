@@ -376,6 +376,33 @@ describe('startCollector', () => {
     expect(sink.flush).toHaveBeenCalled();
   });
 
+  it('registra a tela saindo de vista e voltando, e envia na hora ao sair', () => {
+    const sink = fakeSink();
+    start(fakeRoom(), sink);
+    let visibility: DocumentVisibilityState = 'visible';
+    Object.defineProperty(document, 'visibilityState', {
+      configurable: true,
+      get: () => visibility,
+    });
+    sink.flush.mockClear();
+
+    visibility = 'hidden';
+    document.dispatchEvent(new Event('visibilitychange'));
+
+    // No celular o navegador congela a aba logo depois: o que não sair agora
+    // só sai quando a pessoa voltar — se voltar.
+    expect(sink.flush).toHaveBeenCalledWith({ keepalive: true });
+
+    visibility = 'visible';
+    document.dispatchEvent(new Event('visibilitychange'));
+
+    expect(sink.events.map((e) => e.type).filter((t) => t.startsWith('page_'))).toEqual([
+      'page_hidden',
+      'page_visible',
+    ]);
+    Reflect.deleteProperty(document, 'visibilityState');
+  });
+
   it('registra a saída com o motivo e envia na hora', () => {
     const room = fakeRoom();
     const sink = fakeSink();
@@ -450,6 +477,7 @@ describe('startCollector', () => {
     room.emit(RoomEvent.Reconnecting);
     media.dispatchEvent(new Event('ended'));
     window.dispatchEvent(new Event('offline'));
+    document.dispatchEvent(new Event('visibilitychange'));
     await vi.advanceTimersByTimeAsync(30_000);
 
     expect(sink.events).toHaveLength(before);

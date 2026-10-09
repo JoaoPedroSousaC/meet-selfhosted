@@ -51,6 +51,45 @@ describe('deriveStatus', () => {
     ).toBe('instavel');
   });
 
+  it('em segundo plano, e não caiu, quando o silêncio vem depois de a tela sair de vista', () => {
+    // No celular o navegador congela a aba fora de vista: parar de reportar é
+    // o esperado, não uma queda.
+    expect(
+      deriveStatus({
+        lastReportAt: ago(45),
+        lastConnectivity: null,
+        quality: 'good',
+        hidden: true,
+        now: NOW,
+      }),
+    ).toBe('segundo-plano');
+  });
+
+  it('com a tela fora de vista mas ainda reportando, segue pela qualidade', () => {
+    // No computador a aba escondida continua mandando: nada mudou para a reunião.
+    expect(
+      deriveStatus({
+        lastReportAt: ago(5),
+        lastConnectivity: null,
+        quality: 'good',
+        hidden: true,
+        now: NOW,
+      }),
+    ).toBe('boa');
+  });
+
+  it('queda avisada vence a tela fora de vista', () => {
+    expect(
+      deriveStatus({
+        lastReportAt: ago(45),
+        lastConnectivity: 'reconnecting',
+        quality: 'good',
+        hidden: true,
+        now: NOW,
+      }),
+    ).toBe('caiu');
+  });
+
   it('queda vence qualidade ruim', () => {
     expect(
       deriveStatus({ lastReportAt: ago(60), lastConnectivity: null, quality: 'poor', now: NOW }),
