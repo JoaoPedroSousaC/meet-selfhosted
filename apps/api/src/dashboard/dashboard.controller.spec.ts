@@ -120,5 +120,29 @@ describe('DashboardController', () => {
       .expect(200);
 
     expect(res.body[0].durationMinutes).toBe(60);
+    // Sem before: a primeira página, a das reuniões mais recentes.
+    expect(dashboard.history).toHaveBeenCalledWith({ before: undefined });
+  });
+
+  it('pagina o histórico com before', async () => {
+    await request(app.getHttpServer())
+      .get('/admin/history?before=2026-08-30T12:00:00.000Z')
+      .set('Cookie', session('ADMIN'))
+      .expect(200);
+
+    expect(dashboard.history).toHaveBeenCalledWith({
+      before: new Date('2026-08-30T12:00:00.000Z'),
+    });
+  });
+
+  it('recusa before que não é um instante ISO', async () => {
+    for (const before of ['ontem', '2026-13-45T99:00:00Z', '1756555200000']) {
+      await request(app.getHttpServer())
+        .get(`/admin/history?before=${encodeURIComponent(before)}`)
+        .set('Cookie', session('ADMIN'))
+        .expect(400);
+    }
+
+    expect(dashboard.history).not.toHaveBeenCalled();
   });
 });
