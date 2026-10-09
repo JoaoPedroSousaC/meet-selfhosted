@@ -31,7 +31,10 @@ export type LiveConnection = {
 };
 
 export type LiveConnectionRoom = {
+  /** O código da sala, que é o nome dela no LiveKit. */
   name: string;
+  /** O nome que deram à sala ao criá-la; nulo para sala sem cadastro. */
+  title?: string | null;
   sid: string;
   since: string;
   people: LiveConnection[];

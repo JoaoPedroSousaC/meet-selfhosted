@@ -177,6 +177,25 @@ describe('ConnectionsService.live', () => {
     expect(room?.people[0]).toMatchObject({ status: 'boa', drops: 1 });
   });
 
+  it('traz o nome que deram à sala, além do código', async () => {
+    const slug = `nome-${Date.now()}`;
+    const owner = await prisma.user.create({
+      data: { email: `${slug}@teste.local`, passwordHash: 'x', name: 'Dona da sala' },
+    });
+    await prisma.room.create({ data: { slug, name: 'Planejamento semanal', createdById: owner.id } });
+    livekit.listRooms.mockResolvedValue([
+      { name: slug, sid: SID, creationTime: BigInt(1_790_000_000) },
+    ]);
+    try {
+      const [room] = await service.live(NOW);
+      expect(room?.name).toBe(slug);
+      expect(room?.title).toBe('Planejamento semanal');
+    } finally {
+      await prisma.room.deleteMany({ where: { slug } });
+      await prisma.user.deleteMany({ where: { id: owner.id } });
+    }
+  });
+
   it('marca sem-telemetria quem está na sala e nunca reportou', async () => {
     inTheRoom('u-bruno');
     const [room] = await service.live(NOW);

@@ -43,7 +43,10 @@ export type LiveConnection = {
 };
 
 export type LiveConnectionRoom = {
+  /** O código da sala, que é o nome dela no LiveKit. */
   name: string;
+  /** O nome que deram à sala ao criá-la; nulo para sala criada direto no SFU. */
+  title: string | null;
   sid: string;
   since: string;
   people: LiveConnection[];
@@ -131,6 +134,17 @@ export class ConnectionsService {
    */
   async live(now = new Date()): Promise<LiveConnectionRoom[]> {
     const rooms = await this.livekit.listRooms();
+    // Uma consulta para todas as salas: o código é o slug do cadastro.
+    const titles = new Map(
+      rooms.length === 0
+        ? []
+        : (
+            await this.prisma.room.findMany({
+              where: { slug: { in: rooms.map((room) => room.name) } },
+              select: { slug: true, name: true },
+            })
+          ).map((room) => [room.slug, room.name]),
+    );
 
     return Promise.all(
       rooms.map(async (room) => {
@@ -183,6 +197,7 @@ export class ConnectionsService {
 
         return {
           name: room.name,
+          title: titles.get(room.name) ?? null,
           sid: room.sid,
           since: new Date(Number(room.creationTime) * 1000).toISOString(),
           people,

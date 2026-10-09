@@ -408,13 +408,17 @@ export function LiveRoomCard({
     <article className="overflow-hidden rounded-xl border border-[#333] bg-[#1a1a1a]">
       <header className="flex flex-wrap items-center justify-between gap-x-5 gap-y-2.5 border-b border-[#2a2a2a] px-5 py-4">
         <div className="flex min-w-0 flex-col gap-1">
-          {/* O nome da sala no LiveKit é o próprio código: fonte mono, como no convite. */}
-          <h2 className="font-mono text-[17px] font-medium break-all text-[#e8eaed]">
+          {/* O nome que deram à sala quando há; senão o código, que é o nome
+              dela no LiveKit — em fonte mono, como no convite. */}
+          <h2
+            className={`text-[17px] font-medium break-all text-[#e8eaed] ${room.title ? '' : 'font-mono'}`}
+          >
             <Link to={meetingPath(room.sid)} className={`hover:underline ${FOCUS}`}>
-              {room.name}
+              {room.title ?? room.name}
             </Link>
           </h2>
           <span className="text-xs text-[#9aa0a6]">
+            {room.title && <span className="font-mono">{`${room.name} · `}</span>}
             {`${count} ${count === 1 ? 'pessoa' : 'pessoas'} · desde ${formatHourMinute(room.since)}`}
           </span>
         </div>

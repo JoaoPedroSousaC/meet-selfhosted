@@ -482,6 +482,17 @@ describe('ConnectionsPage', () => {
     );
   });
 
+  it('mostra o nome dado à sala, com o código ao lado', async () => {
+    const rooms = liveRooms() as Array<Record<string, unknown>>;
+    if (rooms[0]) rooms[0]['title'] = 'Planejamento semanal';
+    mockFetch(200, rooms);
+    renderPage();
+
+    const link = await screen.findByRole('link', { name: 'Planejamento semanal' });
+    expect(link).toHaveAttribute('href', '/meetings/RM_1');
+    expect(within(link.closest('article') as HTMLElement).getByText(/^abc-defg-hij ·$/)).toBeInTheDocument();
+  });
+
   it('o nome da sala leva à reunião inteira', async () => {
     mockFetch(200, liveRooms());
     renderPage();
