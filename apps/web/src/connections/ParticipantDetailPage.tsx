@@ -2,23 +2,17 @@ import { useEffect, useState, type JSX } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { SidebarLayout } from '../App';
 import { NameWithOrigin } from '../dashboard/DashboardPage';
-import {
-  fetchConnectionDetail,
-  meetingPath,
-  type ConnectionDetail,
-  type SampleView,
-} from './api';
+import { fetchConnectionDetail, meetingPath, type ConnectionDetail } from './api';
 import {
   PATH_LABEL,
   clientLabel,
   formatClock,
-  formatKbps,
   formatMs,
   formatPercent,
   formatTimes,
   summarizeSamples,
 } from './format';
-import { LineChart, SERIES_COLORS } from './LineChart';
+import { ReadingsSection } from './ReadingsSection';
 import { describeEvent } from './timeline';
 
 const POLL_INTERVAL_MS = 5000;
@@ -45,108 +39,17 @@ function seconds(ms: number): string {
   return `${(ms / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} s`;
 }
 
-function size(width: number | null, height: number | null, fps: number | null): string {
-  if (width === null || height === null) return '—';
-  return fps === null ? `${width}×${height}` : `${width}×${height} · ${fps} fps`;
-}
-
-const READING_COLUMNS = [
-  'Hora',
-  'Qualidade',
-  'Latência',
-  'Jitter',
-  'Perda ↑',
-  'Perda ↓',
-  'Envio',
-  'Receb.',
-  'Banda estimada',
-  'Nível do mic',
-  'Áudio picotando',
-  'Câmera',
-  'Apresentação',
-  'Limitação',
-  'Travamentos',
-];
-
-function Readings({ samples }: { samples: SampleView[] }): JSX.Element {
-  return (
-    <details className="rounded-xl border border-[#333] bg-[#1a1a1a] p-4">
-      <summary className="cursor-pointer text-sm text-[#e8eaed]">Ver as leituras em tabela</summary>
-      <div className="custom-scrollbar mt-3 overflow-x-auto">
-        <table className="w-full min-w-[1100px] text-left text-xs">
-          <thead>
-            <tr className="text-gray-400">
-              {READING_COLUMNS.map((column) => (
-                <th key={column} scope="col" className="pb-2 pr-3 font-medium">
-                  {column}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody className="tabular-nums text-[#e8eaed]">
-            {samples.map((s) => (
-              <tr key={s.at} className="border-t border-[#333]">
-                <td className="py-1.5 pr-3">{formatClock(s.at)}</td>
-                <td className="py-1.5 pr-3">{s.quality ?? '—'}</td>
-                <td className="py-1.5 pr-3">{formatMs(s.rttMs)}</td>
-                <td className="py-1.5 pr-3">{formatMs(s.jitterMs)}</td>
-                <td className="py-1.5 pr-3">{formatPercent(s.upLossPct)}</td>
-                <td className="py-1.5 pr-3">{formatPercent(s.downLossPct)}</td>
-                <td className="py-1.5 pr-3">{formatKbps(s.sendKbps)}</td>
-                <td className="py-1.5 pr-3">{formatKbps(s.recvKbps)}</td>
-                <td className="py-1.5 pr-3">{formatKbps(s.availableOutKbps)}</td>
-                <td className="py-1.5 pr-3">
-                  {s.micLevel === null ? '—' : formatPercent(Math.round(s.micLevel * 100))}
-                </td>
-                <td className="py-1.5 pr-3">{formatPercent(s.audioConcealedPct)}</td>
-                <td className="py-1.5 pr-3">{size(s.camWidth, s.camHeight, s.camFps)}</td>
-                <td className="py-1.5 pr-3">{size(s.screenWidth, s.screenHeight, s.screenFps)}</td>
-                <td className="py-1.5 pr-3">{s.limitation ?? '—'}</td>
-                <td className="py-1.5 pr-3">
-                  {s.freezeCount === null ? '—' : `${s.freezeCount} (${seconds(s.freezeMs ?? 0)})`}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </details>
-  );
-}
-
-function Charts({ samples }: { samples: SampleView[] }): JSX.Element {
-  const times = samples.map((s) => Date.parse(s.at));
-  const [first, second, third] = SERIES_COLORS;
-
-  return (
-    <div className="grid gap-4">
-      <LineChart
-        title="Latência (ms)"
-        unit="ms"
-        times={times}
-        series={[{ label: 'RTT', color: first, values: samples.map((s) => s.rttMs) }]}
-      />
-      <LineChart
-        title="Perda de pacotes (%)"
-        unit="%"
-        times={times}
-        series={[
-          { label: 'Envio', color: first, values: samples.map((s) => s.upLossPct) },
-          { label: 'Recebimento', color: second, values: samples.map((s) => s.downLossPct) },
-        ]}
-      />
-      <LineChart
-        title="Banda (kbps)"
-        unit="kbps"
-        times={times}
-        series={[
-          { label: 'Envio', color: first, values: samples.map((s) => s.sendKbps) },
-          { label: 'Recebimento', color: second, values: samples.map((s) => s.recvKbps) },
-          { label: 'Subida estimada', color: third, values: samples.map((s) => s.availableOutKbps) },
-        ]}
-      />
-    </div>
-  );
+/** Por que não há leitura nenhuma — cada caso pede uma explicação diferente. */
+function emptyReadingsMessage(detail: ConnectionDetail): string {
+  if (detail.samplesExpired) {
+    return 'As leituras numéricas desta reunião já passaram do prazo de retenção e foram apagadas. A linha do tempo abaixo é permanente.';
+  }
+  if (detail.live) {
+    return 'Ainda não há leituras desta pessoa. A primeira chega cerca de 10 segundos depois de ela entrar.';
+  }
+  return detail.events.length === 0
+    ? 'Esta pessoa não enviou telemetria nesta reunião.'
+    : 'Não há leituras desta pessoa nesta reunião.';
 }
 
 function Detail({ detail }: { detail: ConnectionDetail }): JSX.Element {
@@ -200,25 +103,11 @@ function Detail({ detail }: { detail: ConnectionDetail }): JSX.Element {
         <Tile label="Limitada por banda" value={formatPercent(summary.bandwidthLimitedPct)} />
       </section>
 
-      <section className="space-y-4">
-        <h2 className="text-sm font-medium tracking-wide text-gray-400 uppercase">Leituras</h2>
-        {detail.samples.length > 0 ? (
-          <>
-            <Charts samples={detail.samples} />
-            <Readings samples={detail.samples} />
-          </>
-        ) : (
-          <div className="rounded-xl border border-dashed border-[#333] bg-[#1a1a1a]/50 p-6 text-center text-sm text-gray-400">
-            {detail.samplesExpired
-              ? 'As leituras numéricas desta reunião já passaram do prazo de retenção e foram apagadas. A linha do tempo abaixo é permanente.'
-              : detail.live
-                ? 'Ainda não há leituras desta pessoa. A primeira chega cerca de 10 segundos depois de ela entrar.'
-                : detail.events.length === 0
-                  ? 'Esta pessoa não enviou telemetria nesta reunião.'
-                  : 'Não há leituras desta pessoa nesta reunião.'}
-          </div>
-        )}
-      </section>
+      <ReadingsSection
+        samples={detail.samples}
+        events={detail.events}
+        emptyMessage={emptyReadingsMessage(detail)}
+      />
 
       <section className="space-y-4">
         <h2 className="text-sm font-medium tracking-wide text-gray-400 uppercase">
@@ -277,7 +166,7 @@ export function ParticipantDetailPage(): JSX.Element {
 
   return (
     <SidebarLayout>
-      <div className="mx-auto max-w-5xl space-y-8 px-4 py-8 md:px-8 md:py-12">
+      <div className="mx-auto max-w-6xl space-y-8 px-4 py-8 md:px-8 md:py-12">
         <Link
           to="/connections"
           className="text-sm text-gray-400 transition hover:text-[#e8eaed] focus-visible:ring-2 focus-visible:ring-[#8ab4f8] focus-visible:outline-none"
