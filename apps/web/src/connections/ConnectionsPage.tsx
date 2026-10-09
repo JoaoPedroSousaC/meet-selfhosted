@@ -229,9 +229,10 @@ export function ConnectionsPage(): JSX.Element {
           </div>
           <div className="flex items-center gap-3 text-[13px] text-[#9aa0a6]">
             <Freshness updatedAt={updatedAt} pausedAt={pausedAt} />
+            {/* Sem aria-pressed: o rótulo já diz o estado, e os dois juntos
+                fariam o leitor de tela anunciar "Retomar, pressionado". */}
             <button
               type="button"
-              aria-pressed={paused}
               onClick={() => setPausedAt(paused ? null : new Date().toISOString())}
               className={BUTTON}
             >

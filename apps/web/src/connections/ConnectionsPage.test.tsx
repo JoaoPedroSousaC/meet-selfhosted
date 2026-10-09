@@ -367,11 +367,12 @@ describe('ConnectionsPage', () => {
     await act(() => vi.advanceTimersByTimeAsync(5000));
     expect(livePolls()).toBe(2);
 
+    // O rótulo é que diz o estado: aria-pressed junto com rótulo que muda
+    // faria o leitor de tela anunciar "Retomar, pressionado".
     const pause = screen.getByRole('button', { name: 'Pausar' });
-    expect(pause).toHaveAttribute('aria-pressed', 'false');
+    expect(pause).not.toHaveAttribute('aria-pressed');
     fireEvent.click(pause);
     const resume = screen.getByRole('button', { name: 'Retomar' });
-    expect(resume).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByText(/^Pausado às \d{2}:\d{2}:\d{2}$/)).toBeInTheDocument();
 
     await act(() => vi.advanceTimersByTimeAsync(20_000));
@@ -380,7 +381,7 @@ describe('ConnectionsPage', () => {
     // Retomar atualiza na hora, sem esperar o próximo intervalo.
     fireEvent.click(resume);
     expect(livePolls()).toBe(3);
-    expect(screen.getByRole('button', { name: 'Pausar' })).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByRole('button', { name: 'Pausar' })).toBeInTheDocument();
     await act(() => vi.advanceTimersByTimeAsync(5000));
     expect(livePolls()).toBe(4);
   });
