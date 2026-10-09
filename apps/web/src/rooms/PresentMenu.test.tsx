@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { PresentMenu } from './PresentMenu';
@@ -38,6 +38,34 @@ describe('PresentMenu', () => {
     await userEvent.click(screen.getByRole('menuitem', { name: 'Uma aba do navegador' }));
 
     expect(onPresent).toHaveBeenCalledWith({ surface: 'browser', withAudio: true });
+  });
+
+  it('fecha ao tocar fora do menu', async () => {
+    // pointerdown, e não mousedown: no Safari do iPhone tocar numa área que
+    // não é clicável pode não gerar mousedown nenhum.
+    render(<PresentMenu sharing={false} onPresent={vi.fn()} onStop={vi.fn()} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Apresentar agora' }));
+
+    fireEvent.pointerDown(document.body);
+
+    expect(screen.queryByRole('menuitem')).not.toBeInTheDocument();
+  });
+
+  it('não fecha ao tocar dentro do menu', async () => {
+    render(<PresentMenu sharing={false} onPresent={vi.fn()} onStop={vi.fn()} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Apresentar agora' }));
+
+    fireEvent.pointerDown(screen.getByRole('menuitem', { name: 'Uma janela' }));
+
+    expect(screen.getByRole('menuitem', { name: 'Uma janela' })).toBeInTheDocument();
+  });
+
+  it('fecha com Escape', async () => {
+    render(<PresentMenu sharing={false} onPresent={vi.fn()} onStop={vi.fn()} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Apresentar agora' }));
+    await userEvent.keyboard('{Escape}');
+
+    expect(screen.queryByRole('menuitem')).not.toBeInTheDocument();
   });
 
   it('para de apresentar sem abrir menu quando já está compartilhando', async () => {

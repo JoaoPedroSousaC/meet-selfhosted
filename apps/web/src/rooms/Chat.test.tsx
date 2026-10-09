@@ -88,6 +88,22 @@ describe('Chat', () => {
     expect(screen.getByText('Bruno')).toBeInTheDocument();
   });
 
+  it('o aviso de que as mensagens somem continua visível com a conversa andando', () => {
+    state.messages = [
+      { id: 'm1', timestamp: 1, message: 'oi', from: { identity: 'u1', name: 'Ana' } },
+    ];
+    render(
+      <Chat
+        open
+        messages={state.messages}
+        sending={state.sending}
+        onSend={send}
+        onClose={vi.fn()}
+      />,
+    );
+    expect(screen.getByText(/somem quando ela termina/)).toBeInTheDocument();
+  });
+
   it('cai para a identity quando a mensagem não traz nome', () => {
     state.messages = [{ id: 'm1', timestamp: 1, message: 'oi', from: { identity: 'u1' } }];
     render(
