@@ -84,6 +84,25 @@ describe('sons de entrada e saída', () => {
     expect(notes[1]).toBeLessThan(notes[0] ?? 0);
   });
 
+  it('é discreto: notas graves, curtas e em volume baixo', () => {
+    // O par agudo de antes (Ré5 → Lá5 a 0,4) incomodava a cada entrada.
+    playJoinSound();
+    expect(oscillators.map((o) => o.frequency.value)).toEqual([329.63, 440]);
+
+    const peaks = gains.map(
+      (g) => (g.gain['linearRampToValueAtTime'] as ReturnType<typeof vi.fn>).mock.calls[0]?.[0],
+    );
+    expect(peaks).toEqual([0.1, 0.1]);
+
+    const ends = oscillators.map((o) => (o.stop as ReturnType<typeof vi.fn>).mock.calls[0]?.[0]);
+    expect(ends).toEqual([0.16, 0.12 + 0.16]);
+  });
+
+  it('a saída usa as mesmas notas, na ordem inversa', () => {
+    playLeaveSound();
+    expect(oscillators.map((o) => o.frequency.value)).toEqual([440, 329.63]);
+  });
+
   it('destrava o áudio quando o navegador o suspendeu', () => {
     context.state = 'suspended';
     playJoinSound();
