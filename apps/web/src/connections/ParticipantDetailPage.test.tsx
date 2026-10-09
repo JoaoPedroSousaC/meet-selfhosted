@@ -1,4 +1,5 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -62,6 +63,13 @@ function detail(over: Record<string, unknown> = {}): Record<string, unknown> {
   };
 }
 
+async function timelineSection(): Promise<HTMLElement> {
+  const heading = await screen.findByRole('heading', { name: 'Linha do tempo' });
+  const section = heading.closest('section');
+  if (!section) throw new Error('a linha do tempo não está numa <section>');
+  return section;
+}
+
 function renderPage(): void {
   render(
     // A URL chega codificada, como o link da tela ao vivo monta.
@@ -111,10 +119,11 @@ describe('ParticipantDetailPage', () => {
   it('conta a linha do tempo em frases', async () => {
     respond(200, detail());
     renderPage();
+    const timeline = within(await timelineSection());
 
-    expect(await screen.findByText('microfone: c3po → xpto')).toBeInTheDocument();
-    expect(screen.getByText('conexão caiu — reconectando…')).toBeInTheDocument();
-    expect(screen.getByText('reconectou em 8 s')).toBeInTheDocument();
+    expect(timeline.getByText('microfone: c3po → xpto')).toBeInTheDocument();
+    expect(timeline.getByText('conexão caiu — reconectando…')).toBeInTheDocument();
+    expect(timeline.getByText('reconectou em 8 s')).toBeInTheDocument();
   });
 
   it('resume quedas, pior latência e travamentos', async () => {
@@ -127,17 +136,20 @@ describe('ParticipantDetailPage', () => {
     expect(screen.getByText('Travamentos de vídeo').nextSibling).toHaveTextContent('3 (2 s)');
   });
 
-  it('desenha os três gráficos e oferece os números em tabela', async () => {
+  it('mostra as leituras em tabela, com os eventos no meio, e os gráficos a um clique', async () => {
     respond(200, detail());
     renderPage();
 
-    expect(await screen.findByRole('img', { name: 'Latência (ms)' })).toBeInTheDocument();
+    const table = await screen.findByRole('table', { name: 'Leituras' });
+    // Dois níveis de cabeçalho + duas leituras + os três eventos intercalados.
+    expect(within(table).getAllByRole('row')).toHaveLength(7);
+    expect(within(table).getByText('microfone: c3po → xpto')).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Gráficos' }));
+    expect(screen.getByRole('img', { name: 'Latência (ms)' })).toBeInTheDocument();
     // Perda e banda não foram medidas nestas leituras: o gráfico diz isso.
     expect(screen.getByText('Perda de pacotes (%)')).toBeInTheDocument();
     expect(screen.getByText('Banda (kbps)')).toBeInTheDocument();
-    expect(screen.getByText('Ver as leituras em tabela')).toBeInTheDocument();
-    // Cabeçalho + duas leituras. hidden: a tabela mora dentro de um <details> fechado.
-    expect(screen.getAllByRole('row', { hidden: true })).toHaveLength(3);
   });
 
   it('explica quando as leituras já foram apagadas pela retenção', async () => {
@@ -145,6 +157,7 @@ describe('ParticipantDetailPage', () => {
     renderPage();
 
     expect(await screen.findByText(/já passaram do prazo de retenção/)).toBeInTheDocument();
+    expect(screen.queryByRole('table')).not.toBeInTheDocument();
     // Os eventos são permanentes e continuam na tela.
     expect(screen.getByText('microfone: c3po → xpto')).toBeInTheDocument();
   });
