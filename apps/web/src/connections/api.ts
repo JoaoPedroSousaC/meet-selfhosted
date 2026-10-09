@@ -9,6 +9,9 @@ export type DeviceSummary = {
   speaker: string | null;
 };
 
+/** `type` vem do navigator.connection (`wifi`, `cellular`…); `speed`, do effectiveType (`4g`). */
+export type NetworkView = { type: string | null; speed: string | null };
+
 export type LiveConnection = {
   identity: string;
   name: string;
@@ -20,7 +23,11 @@ export type LiveConnection = {
   path: string | null;
   client: Record<string, TelemetryValue> | null;
   networkChanges: number;
+  /** Tipo e velocidade da rede segundo o navegador; nulo quando ele não informa. */
+  network: NetworkView | null;
   sample: SampleView | null;
+  /** O RTT das leituras dos últimos ~2 min, da mais antiga para a mais nova. */
+  recentRtt: Array<number | null>;
 };
 
 export type LiveConnectionRoom = {

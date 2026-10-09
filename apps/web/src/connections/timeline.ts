@@ -2,7 +2,7 @@ import type { TelemetryValue } from '@meet/shared';
 import type { TimelineEvent } from './api';
 import { PATH_LABEL, clientLabel } from './format';
 
-const DEVICE: Record<string, string> = {
+export const DEVICE: Record<string, string> = {
   microphone: 'microfone',
   camera: 'câmera',
   speaker: 'saída de som',
@@ -38,7 +38,7 @@ const DISCONNECT: Record<string, string> = {
   JOIN_FAILURE: 'não conseguiu entrar',
 };
 
-const NETWORK_TYPE: Record<string, string> = {
+export const NETWORK_TYPE: Record<string, string> = {
   wifi: 'Wi-Fi',
   cellular: 'celular',
   ethernet: 'cabo',
