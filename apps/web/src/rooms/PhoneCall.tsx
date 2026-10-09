@@ -79,7 +79,7 @@ export function PhoneCall({
 
   return (
     <>
-      <div className="flex h-[60px] shrink-0 items-center gap-1 pr-1.5 pl-4">
+      <div className="box-content flex h-[60px] shrink-0 items-center gap-1 pt-[env(safe-area-inset-top)] pr-1.5 pl-4">
         <div className="flex min-w-0 flex-1 flex-col">
           <span className="truncate text-[15px] font-medium text-[#e8eaed]">{roomName}</span>
           <span className="text-xs text-[#9aa0a6]">
@@ -122,7 +122,7 @@ export function PhoneCall({
       <footer className="shrink-0">
         {/* gap menor nos telefones de 320px: com 12px a barra passaria da
             largura da tela por 4px. */}
-        <div className="flex h-[104px] items-start justify-center gap-2 pt-4 min-[360px]:gap-3">
+        <div className="flex h-[calc(88px+env(safe-area-inset-bottom))] items-start justify-center gap-2 pt-4 min-[360px]:gap-3">
           <MicToggle className="h-[52px] w-[52px]" iconClassName="h-6 w-6" />
           <CameraToggle className="h-[52px] w-[52px]" iconClassName="h-6 w-6" />
           <button

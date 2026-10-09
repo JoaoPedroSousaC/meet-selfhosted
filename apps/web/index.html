@@ -2,7 +2,11 @@
 <html lang="pt-BR">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- viewport-fit=cover: só com ele o iPhone informa as margens da área segura
+         em env(safe-area-inset-*). A chamada no celular as usa para a barra de
+         baixo e o painel de opções não ficarem sob a barra de gestos; as
+         laterais (entalhe com o aparelho deitado) ficam no body, em index.css. -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>Meet</title>
   </head>
   <body>
