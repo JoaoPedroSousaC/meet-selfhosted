@@ -68,7 +68,11 @@ async function sample(
 
 function inTheRoom(...identities: string[]): void {
   livekit.listParticipants.mockResolvedValue(
-    identities.map((identity) => ({ identity, name: `Nome de ${identity}`, sid: `PA_${identity}` })),
+    identities.map((identity) => ({
+      identity,
+      name: `Nome de ${identity}`,
+      sid: `PA_${identity}`,
+    })),
   );
 }
 
@@ -80,9 +84,9 @@ async function cleanup(): Promise<void> {
 
 beforeEach(async () => {
   await cleanup();
-  livekit.listRooms.mockReset().mockResolvedValue([
-    { name: ROOM, sid: SID, creationTime: BigInt(1_790_000_000) },
-  ]);
+  livekit.listRooms
+    .mockReset()
+    .mockResolvedValue([{ name: ROOM, sid: SID, creationTime: BigInt(1_790_000_000) }]);
   livekit.listParticipants.mockReset().mockResolvedValue([]);
 });
 
@@ -115,6 +119,51 @@ describe('ConnectionsService.live', () => {
     expect(ana?.lastReportAt).toBe(ago(5).toISOString());
     // O id da amostra é detalhe de armazenamento; não vai para a tela.
     expect(ana?.sample).not.toHaveProperty('id');
+  });
+
+  it('traz a latência das últimas 12 amostras, da mais antiga para a mais nova', async () => {
+    inTheRoom('u-ana');
+    // 14 leituras, uma a cada 10 s; a 3ª mais nova veio sem RTT.
+    for (let i = 0; i < 14; i += 1) {
+      const secondsAgo = (13 - i) * 10 + 5;
+      await sample(
+        'u-ana',
+        secondsAgo,
+        i === 11 ? { quality: 'good' } : { quality: 'good', rttMs: 100 + i },
+      );
+    }
+
+    const [room] = await service.live(NOW);
+    const ana = room?.people[0];
+
+    expect(ana?.recentRtt).toEqual([102, 103, 104, 105, 106, 107, 108, 109, 110, null, 112, 113]);
+    // A última continua sendo a amostra da linha.
+    expect(ana?.sample?.rttMs).toBe(113);
+    expect(ana?.lastReportAt).toBe(ago(5).toISOString());
+  });
+
+  it('sem amostras, a latência recente vem vazia', async () => {
+    inTheRoom('u-bruno');
+    const [room] = await service.live(NOW);
+    expect(room?.people[0]?.recentRtt).toEqual([]);
+  });
+
+  it('diz o tipo e a velocidade da rede pela última troca', async () => {
+    inTheRoom('u-ana', 'u-bruno');
+    await event('u-ana', 'client_info', { browser: 'Chrome 141', network: '4g' }, 120);
+    await event(
+      'u-ana',
+      'network_changed',
+      { fromType: null, toType: 'wifi', fromSpeed: '4g', toSpeed: '4g' },
+      60,
+    );
+    await event('u-bruno', 'client_info', { browser: 'Chrome 141', network: '3g' }, 120);
+
+    const [room] = await service.live(NOW);
+    const byName = Object.fromEntries((room?.people ?? []).map((p) => [p.identity, p]));
+
+    expect(byName['u-ana']?.network).toEqual({ type: 'wifi', speed: '4g' });
+    expect(byName['u-bruno']?.network).toEqual({ type: null, speed: '3g' });
   });
 
   it('quem recarregou depois de uma queda volta a aparecer como boa', async () => {
@@ -259,7 +308,13 @@ describe('ConnectionsService.detail', () => {
         startedAt: ago(3600),
         participations: {
           create: [
-            { identity: 'u-ana', name: 'Ana', participantSid: 'PA_1', joinedAt: ago(3000), leftAt: ago(2000) },
+            {
+              identity: 'u-ana',
+              name: 'Ana',
+              participantSid: 'PA_1',
+              joinedAt: ago(3000),
+              leftAt: ago(2000),
+            },
             { identity: 'u-ana', name: 'Ana', participantSid: 'PA_2', joinedAt: ago(1900) },
           ],
         },

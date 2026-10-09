@@ -1,6 +1,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import type { ParticipantSample } from '@prisma/client';
 import {
+  TELEMETRY_SAMPLE_INTERVAL_MS,
   isGuest,
   isObserver,
   type ConnectionStatus,
@@ -12,7 +13,12 @@ import {
 import { LivekitService } from '../livekit/livekit.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { deriveStatus } from './connection-status';
-import { eventFields, summarizeEvents, type DeviceSummary } from './event-summary';
+import {
+  eventFields,
+  summarizeEvents,
+  type DeviceSummary,
+  type NetworkSummary,
+} from './event-summary';
 import { RetentionService } from './retention.service';
 
 export type SampleView = Omit<TelemetrySample, 'id'>;
@@ -29,7 +35,11 @@ export type LiveConnection = {
   path: string | null;
   client: Record<string, TelemetryValue> | null;
   networkChanges: number;
+  /** Tipo e velocidade da rede segundo o navegador; nulo quando ele não informa. */
+  network: NetworkSummary | null;
   sample: SampleView | null;
+  /** O RTT das leituras recentes, da mais antiga para a mais nova: o traço da tela ao vivo. */
+  recentRtt: Array<number | null>;
 };
 
 export type LiveConnectionRoom = {
@@ -71,6 +81,9 @@ export type ConnectionDetail = {
 
 /** Sem presença registrada ainda, um reporte no último minuto conta como "na reunião". */
 const RECENT_MS = 60_000;
+
+/** Leituras que o traço de latência cobre: uns 2 minutos. */
+const RECENT_SAMPLES = Math.round(120_000 / TELEMETRY_SAMPLE_INTERVAL_MS);
 
 function latest(a: Date | null, b: Date | null): Date | null {
   if (!a) return b;
@@ -133,10 +146,14 @@ export class ConnectionsService {
           participants
             .filter((p) => !isObserver(p.identity))
             .map(async (p): Promise<LiveConnection> => {
-              const sample = await this.prisma.participantSample.findFirst({
+              // Da mais nova para a mais antiga: a primeira é a leitura da linha,
+              // as outras só alimentam o traço.
+              const recent = await this.prisma.participantSample.findMany({
                 where: { roomSid: room.sid, identity: p.identity },
                 orderBy: { at: 'desc' },
+                take: RECENT_SAMPLES,
               });
+              const sample = recent[0];
               const summary = summarizeEvents(events.filter((e) => e.identity === p.identity));
               const lastReportAt = latest(sample?.at ?? null, summary.lastReceivedAt);
 
@@ -157,7 +174,9 @@ export class ConnectionsService {
                 path: summary.path,
                 client: summary.client,
                 networkChanges: summary.networkChanges,
+                network: summary.network,
                 sample: sample ? toSampleView(sample) : null,
+                recentRtt: recent.map((row) => row.rttMs).reverse(),
               };
             }),
         );
