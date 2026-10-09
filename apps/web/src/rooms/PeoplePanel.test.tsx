@@ -56,13 +56,19 @@ describe('PeoplePanel', () => {
     people.push(person('u1', 'Ana'), person('eu', 'Eu', { isLocal: true }));
     renderComponent();
     expect(screen.getByText('Ana')).toBeInTheDocument();
-    expect(screen.getByText('2 pessoas')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Pessoas · 2' })).toBeInTheDocument();
+  });
+
+  it('mostra as iniciais de cada pessoa', () => {
+    people.push(person('u1', 'Ana Ribeiro'));
+    renderComponent();
+    expect(screen.getByText('AR')).toBeInTheDocument();
   });
 
   it('marca você mesmo na lista', () => {
     people.push(person('eu', 'Eu', { isLocal: true }));
     renderComponent();
-    expect(screen.getByText('você')).toBeInTheDocument();
+    expect(screen.getByText('(você)')).toBeInTheDocument();
   });
 
   it('mostra sempre o status de conexão de cada pessoa', () => {

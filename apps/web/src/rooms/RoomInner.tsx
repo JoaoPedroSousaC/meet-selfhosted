@@ -1,10 +1,13 @@
 import { useEffect, useMemo, useState, type JSX } from 'react';
-import { useChat } from '@livekit/components-react';
+import { useChat, useParticipants } from '@livekit/components-react';
+import type { CallControlsProps } from './CallButtons';
 import { ControlBar } from './ControlBar';
 import { Chat } from './Chat';
 import { VideoGrid } from './VideoGrid';
 import { PeoplePanel } from './PeoplePanel';
+import { PhoneCall } from './PhoneCall';
 import { MessagePreview, type PreviewMessage } from './MessagePreview';
+import { useCompactScreen } from './useCompactScreen';
 import { useParticipantSounds } from './useParticipantSounds';
 import { useTelemetry } from '../telemetry/useTelemetry';
 import type { Layout } from './layout';
@@ -25,6 +28,8 @@ type SidePanel = 'none' | 'chat' | 'people';
  */
 export function RoomInner({ slug, onLeave, telemetryToken, joinStartedAt }: Props): JSX.Element {
   const { chatMessages, send, isSending } = useChat();
+  const participants = useParticipants();
+  const compact = useCompactScreen();
   useParticipantSounds();
   useTelemetry(telemetryToken, joinStartedAt);
 
@@ -60,54 +65,76 @@ export function RoomInner({ slug, onLeave, telemetryToken, joinStartedAt }: Prop
     setPanel((current) => (current === which ? 'none' : which));
   }
 
-  return (
-    <>
-      <div className="relative flex min-h-0 flex-1 gap-3 pr-0 sm:pr-3">
-        <div className="flex min-w-0 flex-1 flex-col">
-          <VideoGrid layout={layout} pinned={pinned} onPin={setPinned} />
-        </div>
-
-        {/* flex + min-h-0: sem isso a aside fica do tamanho do conteúdo em vez
-            de acompanhar a altura da tela. Só existe quando há painel aberto —
-            um contêiner vazio ainda somaria o gap da linha.
-
-            No celular o painel cobre o vídeo em vez de dividir a linha com
-            ele: lado a lado, os 320px do chat não sobravam de uma tela de
-            360px, e a reunião virava uma tira preta. */}
-        {panel !== 'none' && (
-          <div className="absolute inset-0 z-20 flex min-h-0 p-3 lg:static lg:p-0 lg:py-3">
-            <Chat
-              open={chatOpen}
-              messages={chatMessages}
-              sending={isSending}
-              onSend={send}
-              onClose={() => setPanel('none')}
-            />
-            <PeoplePanel
-              open={panel === 'people'}
-              onClose={() => setPanel('none')}
-              pinned={pinned}
-              onPin={setPinned}
-            />
-          </div>
-        )}
-
-        <MessagePreview message={preview} onOpenChat={() => setPanel('chat')} />
+  const stage = (
+    <div className={`relative flex min-h-0 flex-1 ${compact ? '' : 'gap-3 pr-3'}`}>
+      <div className="flex min-w-0 flex-1 flex-col">
+        <VideoGrid layout={layout} pinned={pinned} onPin={setPinned} />
       </div>
 
-      <footer className="flex items-center justify-between px-2 sm:px-4">
-        <span className="hidden w-48 truncate text-sm text-[#e8eaed] sm:block">{slug}</span>
-        <ControlBar
-          onLeave={onLeave}
-          layout={layout}
-          onLayoutChange={setLayout}
-          chatOpen={chatOpen}
-          unread={unread}
-          onToggleChat={() => toggle('chat')}
-          peopleOpen={panel === 'people'}
-          onTogglePeople={() => toggle('people')}
-        />
-        <span className="hidden w-48 sm:block" />
+      {/* flex + min-h-0: sem isso a aside fica do tamanho do conteúdo em vez
+          de acompanhar a altura da tela. Só existe quando há painel aberto —
+          um contêiner vazio ainda somaria o gap da linha.
+
+          No celular o painel cobre a tela inteira, barra e topo inclusive:
+          numa tela de 360px não sobra largura para vídeo e chat lado a lado,
+          e o painel por cima só do vídeo deixava a barra disputando o mesmo
+          dedo com o campo de mensagem. No navegador ele cobre só o vídeo até
+          o lg, e dali para cima divide a linha com ele. */}
+      {panel !== 'none' && (
+        <div
+          data-testid="painel-lateral"
+          className={
+            compact
+              ? 'fixed inset-0 z-50 flex'
+              : 'absolute inset-0 z-20 flex min-h-0 p-3 lg:static lg:p-0 lg:pt-3'
+          }
+        >
+          <Chat
+            open={chatOpen}
+            messages={chatMessages}
+            sending={isSending}
+            onSend={send}
+            onClose={() => setPanel('none')}
+          />
+          <PeoplePanel
+            open={panel === 'people'}
+            onClose={() => setPanel('none')}
+            pinned={pinned}
+            onPin={setPinned}
+          />
+        </div>
+      )}
+
+      <MessagePreview message={preview} onOpenChat={() => setPanel('chat')} />
+    </div>
+  );
+
+  const controls: CallControlsProps = {
+    roomName: slug,
+    onLeave,
+    layout,
+    onLayoutChange: setLayout,
+    chatOpen,
+    unread,
+    onToggleChat: () => toggle('chat'),
+    peopleOpen: panel === 'people',
+    peopleCount: participants.length,
+    onTogglePeople: () => toggle('people'),
+  };
+
+  if (compact) {
+    return (
+      <PhoneCall {...controls} onOpenPeople={() => setPanel('people')}>
+        {stage}
+      </PhoneCall>
+    );
+  }
+
+  return (
+    <>
+      {stage}
+      <footer className="shrink-0">
+        <ControlBar {...controls} />
       </footer>
     </>
   );

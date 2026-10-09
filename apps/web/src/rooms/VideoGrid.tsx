@@ -12,6 +12,7 @@ import { ConnectionIndicator } from './ConnectionIndicator';
 import { SpeakingIndicator } from './SpeakingIndicator';
 import { SpeakingHalo } from './SpeakingHalo';
 import { PinIcon } from './PeoplePanel';
+import { initials } from './names';
 import { cameraPinKey, pinKey } from './pinning';
 import { tileColumns } from './tiling';
 import { useElementSize } from './useElementSize';
@@ -57,14 +58,6 @@ function labelOf(slot: Slot): string {
 /** A própria tela nunca volta como vídeo: em qualquer tamanho é espelho. */
 function isOwnScreen(slot: Slot): boolean {
   return slot.source === Track.Source.ScreenShare && slot.participant.isLocal;
-}
-
-function initials(name: string): string {
-  return name
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((p) => p.charAt(0).toUpperCase())
-    .join('');
 }
 
 function Avatar({
@@ -130,22 +123,26 @@ function Tile({
         <Avatar name={nameOf(slot)} participant={slot.participant} />
       )}
 
+      {/* Sem mouse não há hover que revele o alfinete: em tela de toque ele
+          fica sempre à vista, senão fixar alguém no celular era impossível. O
+          alvo de 40px é para o dedo — os 32px de antes eram para o cursor. */}
       <button
         type="button"
         aria-label={pinned ? `Desafixar ${name}` : `Fixar ${name}`}
         onClick={() => onPin(pinned ? null : slot.key)}
-        className={`absolute top-2 right-2 flex h-8 w-8 items-center justify-center rounded-full transition focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-white focus-visible:outline-none ${
+        className={`absolute top-1.5 right-1.5 flex h-10 w-10 items-center justify-center rounded-full transition focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-white focus-visible:outline-none ${
           pinned
             ? 'bg-[#8ab4f8] text-[#202124] opacity-100'
-            : 'bg-black/50 text-white opacity-0 group-hover:opacity-100'
+            : 'bg-[#202124]/75 text-white opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 hover:bg-[#3c4043] [@media(hover:none)]:opacity-100'
         }`}
       >
         <PinIcon />
       </button>
 
-      <span className="absolute bottom-2 left-3 flex items-center gap-1.5 text-sm text-white drop-shadow">
+      {/* Etiqueta com fundo: sobre vídeo claro, texto branco com sombra some. */}
+      <span className="absolute bottom-2 left-2 flex max-w-[calc(100%-16px)] items-center gap-1.5 rounded-full bg-black/50 px-2.5 py-1 text-sm text-white">
         {muted ? <MutedIcon /> : <SpeakingIndicator participant={slot.participant} name={name} />}
-        {name}
+        <span className="truncate">{name}</span>
         <ConnectionIndicator participant={slot.participant} name={name} />
       </span>
     </div>

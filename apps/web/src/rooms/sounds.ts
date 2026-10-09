@@ -10,6 +10,16 @@ const LEAVE: Note[] = [
   { hz: 587.33, delay: 0.14 },
 ];
 
+/**
+ * Duas notas iguais: soa como teste de som, e não como alguém entrando ou
+ * saindo — quem testa o alto-falante não pode confundir o próprio teste com um
+ * aviso da reunião.
+ */
+const TEST: Note[] = [
+  { hz: 659.25, delay: 0 },
+  { hz: 659.25, delay: 0.25 },
+];
+
 const DURATION = 0.2;
 /**
  * Audível sobre a conversa, sem virar alarme. Vale lembrar que o número é
@@ -30,7 +40,7 @@ function getContext(): AudioContext | null {
   return context;
 }
 
-function play(notes: Note[]): void {
+function play(notes: Note[], output?: AudioNode): void {
   const ctx = getContext();
   if (!ctx) return;
 
@@ -47,7 +57,7 @@ function play(notes: Note[]): void {
     gain.gain.exponentialRampToValueAtTime(0.0001, start + DURATION);
 
     oscillator.connect(gain);
-    gain.connect(ctx.destination);
+    gain.connect(output ?? ctx.destination);
     oscillator.start(start);
     oscillator.stop(start + DURATION);
   }
@@ -59,4 +69,49 @@ export function playJoinSound(): void {
 
 export function playLeaveSound(): void {
   play(LEAVE);
+}
+
+/**
+ * Toca um som curto no alto-falante escolhido para a reunião.
+ *
+ * O AudioContext só sabe tocar na saída padrão do sistema. Para chegar a outra,
+ * o som vira stream e passa por um <audio> com setSinkId — o mesmo caminho que
+ * o LiveKit usa para pôr a voz dos outros no aparelho escolhido. Assim o teste
+ * sai exatamente onde a reunião vai sair.
+ */
+export async function playTestSound(outputId: string): Promise<void> {
+  const ctx = getContext();
+  if (!ctx) return;
+
+  // Na saída padrão não há desvio a fazer. Sem setSinkId também não: aí nem a
+  // reunião consegue escolher alto-falante, e a padrão é onde ela toca.
+  const element = outputId && outputId !== 'default' ? new Audio() : null;
+  if (!element || typeof element.setSinkId !== 'function') {
+    play(TEST);
+    return;
+  }
+
+  const route = ctx.createMediaStreamDestination();
+  element.srcObject = route.stream;
+  try {
+    await element.setSinkId(outputId);
+    await element.play();
+  } catch {
+    // Aparelho desconectado ou recusado: silêncio é a resposta honesta — tocar
+    // na padrão faria parecer que o escolhido funciona.
+    element.srcObject = null;
+    route.disconnect();
+    return;
+  }
+
+  play(TEST, route);
+  const lastNote = TEST[TEST.length - 1]?.delay ?? 0;
+  setTimeout(
+    () => {
+      element.pause();
+      element.srcObject = null;
+      route.disconnect();
+    },
+    (lastNote + DURATION) * 1000 + 100,
+  );
 }

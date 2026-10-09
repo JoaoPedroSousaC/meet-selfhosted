@@ -1,6 +1,9 @@
 import type { JSX } from 'react';
 import { useParticipants } from '@livekit/components-react';
+import { PANEL, PANEL_CLOSE, PANEL_HEADER } from './Chat';
 import { ConnectionIndicator } from './ConnectionIndicator';
+import { CloseIcon, MicOffIcon } from './icons';
+import { initials } from './names';
 import { SpeakingIndicator } from './SpeakingIndicator';
 import { cameraPinKey } from './pinning';
 
@@ -17,45 +20,38 @@ export function PeoplePanel({ open, onClose, pinned, onPin }: Props): JSX.Elemen
   if (!open) return null;
 
   return (
-    <aside className="flex h-full min-h-0 w-full shrink-0 flex-col rounded-lg bg-white lg:w-80">
-      <header className="flex items-center justify-between border-b border-slate-200 px-4 py-3">
-        <h2 className="text-base text-slate-800">Pessoas</h2>
-        <button
-          type="button"
-          aria-label="Fechar pessoas"
-          onClick={onClose}
-          className="flex h-8 w-8 items-center justify-center rounded-full text-slate-500 transition hover:bg-slate-100 focus-visible:ring-2 focus-visible:ring-[#1a73e8] focus-visible:outline-none"
-        >
-          <svg viewBox="0 0 24 24" className="h-5 w-5" aria-hidden="true">
-            <path
-              d="M19 6.4L17.6 5 12 10.6 6.4 5 5 6.4 10.6 12 5 17.6 6.4 19 12 13.4 17.6 19 19 17.6 13.4 12z"
-              fill="currentColor"
-            />
-          </svg>
+    <aside className={PANEL}>
+      <header className={PANEL_HEADER}>
+        <h2 className="text-base font-medium">
+          Pessoas <span className="font-normal text-[#9aa0a6]">· {people.length}</span>
+        </h2>
+        <button type="button" aria-label="Fechar pessoas" onClick={onClose} className={PANEL_CLOSE}>
+          <CloseIcon />
         </button>
       </header>
 
-      <p className="px-4 pt-3 pb-1 text-xs text-slate-500">
-        {`${people.length} ${people.length === 1 ? 'pessoa' : 'pessoas'}`}
-      </p>
-
-      <ul className="scroll-slim flex-1 overflow-y-auto px-2 pb-3">
+      <ul className="scroll-slim flex-1 overflow-y-auto pb-3 text-sm">
         {people.map((p) => {
           const name = p.name || p.identity;
           const isPinned = pinned === cameraPinKey(p.identity);
 
           return (
-            <li
-              key={p.identity}
-              className="flex items-center gap-3 rounded-lg px-2 py-2 hover:bg-slate-50"
-            >
-              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-slate-200 text-xs text-slate-700">
-                {name.charAt(0).toUpperCase()}
+            <li key={p.identity} className="flex items-center gap-3 py-1 pr-3 pl-5">
+              <span
+                aria-hidden="true"
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#5f6368] text-sm"
+              >
+                {initials(name)}
               </span>
 
-              <span className="min-w-0 flex-1">
-                <span className="block truncate text-sm text-slate-800">{name}</span>
-                {p.isLocal && <span className="text-xs text-slate-500">você</span>}
+              <span className="min-w-0 flex-1 truncate">
+                {name}
+                {p.isLocal && (
+                  <>
+                    {' '}
+                    <span className="text-xs text-[#9aa0a6]">(você)</span>
+                  </>
+                )}
               </span>
 
               {p.isMicrophoneEnabled && <SpeakingIndicator participant={p} name={name} />}
@@ -66,14 +62,9 @@ export function PeoplePanel({ open, onClose, pinned, onPin }: Props): JSX.Elemen
                 <span
                   role="img"
                   aria-label={`${name} está com o microfone mudo`}
-                  className="text-slate-400"
+                  className="text-[#9aa0a6]"
                 >
-                  <svg viewBox="0 0 24 24" className="h-4 w-4" aria-hidden="true">
-                    <path
-                      d="M15 11V5a3 3 0 00-5.9-.7L15 10.2V11zM4.3 3L3 4.3l6 6V11a3 3 0 004.6 2.5l1.4 1.4A5 5 0 017 11H5a7 7 0 006 6.9V21h2v-3.1a7 7 0 003-1.2l3.7 3.6 1.3-1.3L4.3 3z"
-                      fill="currentColor"
-                    />
-                  </svg>
+                  <MicOffIcon className="h-4 w-4" />
                 </span>
               )}
 
@@ -81,8 +72,10 @@ export function PeoplePanel({ open, onClose, pinned, onPin }: Props): JSX.Elemen
                 type="button"
                 aria-label={isPinned ? `Desafixar ${name}` : `Fixar ${name}`}
                 onClick={() => onPin(isPinned ? null : cameraPinKey(p.identity))}
-                className={`flex h-8 w-8 items-center justify-center rounded-full transition focus-visible:ring-2 focus-visible:ring-[#1a73e8] focus-visible:outline-none ${
-                  isPinned ? 'bg-[#1a73e8] text-white' : 'text-slate-500 hover:bg-slate-100'
+                className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8ab4f8] ${
+                  isPinned
+                    ? 'bg-[#8ab4f8] text-[#202124]'
+                    : 'text-[#9aa0a6] hover:bg-[#3c4043] hover:text-[#e8eaed]'
                 }`}
               >
                 <PinIcon />
