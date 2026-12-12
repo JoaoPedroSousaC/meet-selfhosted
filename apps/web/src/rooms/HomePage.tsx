@@ -64,6 +64,7 @@ export function HomePage({ rooms, onCreate, onNavigate, onRemove }: Props): JSX.
               <div className="flex flex-col gap-3">
                 <input
                   id="name"
+                  aria-label="Nome da reunião"
                   required
                   value={name}
                   onChange={(e) => setName(e.target.value)}
@@ -99,6 +100,7 @@ export function HomePage({ rooms, onCreate, onNavigate, onRemove }: Props): JSX.
               <div className="flex flex-col gap-3">
                 <input
                   id="code"
+                  aria-label="Código da reunião"
                   value={code}
                   onChange={(e) => setCode(e.target.value)}
                   placeholder="abc-defg-hij"
