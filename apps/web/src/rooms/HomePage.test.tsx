@@ -17,7 +17,7 @@ describe('HomePage', () => {
     render(<HomePage rooms={[]} onCreate={create} onNavigate={navigate} onRemove={vi.fn()} />);
 
     await userEvent.type(screen.getByLabelText('Nome da reunião'), 'Daily');
-    await userEvent.click(screen.getByRole('button', { name: 'Criar reunião' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Criar Reunião' }));
 
     await waitFor(() => expect(navigate).toHaveBeenCalledWith('/room/abc-defg-hij'));
   });
@@ -27,7 +27,7 @@ describe('HomePage', () => {
     render(<HomePage rooms={[]} onCreate={vi.fn()} onNavigate={navigate} onRemove={vi.fn()} />);
 
     await userEvent.type(screen.getByLabelText('Código da reunião'), 'xyz-wvut-srq');
-    await userEvent.click(screen.getByRole('button', { name: 'Entrar' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Entrar na Sala' }));
 
     expect(navigate).toHaveBeenCalledWith('/room/xyz-wvut-srq');
   });
@@ -37,7 +37,7 @@ describe('HomePage', () => {
     render(<HomePage rooms={[]} onCreate={vi.fn()} onNavigate={navigate} onRemove={vi.fn()} />);
 
     await userEvent.type(screen.getByLabelText('Código da reunião'), 'codigo-errado');
-    await userEvent.click(screen.getByRole('button', { name: 'Entrar' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Entrar na Sala' }));
 
     expect(await screen.findByText(/Código inválido/)).toBeInTheDocument();
     expect(navigate).not.toHaveBeenCalled();
@@ -61,7 +61,7 @@ describe('HomePage', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Remover Daily' }));
     expect(remove).not.toHaveBeenCalled();
 
-    await userEvent.click(screen.getByRole('button', { name: 'Confirmar remoção' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Remover' }));
     await waitFor(() => expect(remove).toHaveBeenCalledWith('abc-defg-hij'));
   });
 

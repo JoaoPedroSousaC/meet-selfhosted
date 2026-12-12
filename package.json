@@ -2,6 +2,16 @@
   "name": "meet",
   "version": "0.0.1",
   "private": true,
+  "description": "Lightweight self-hosted video conferencing on LiveKit, with an admin dashboard for call quality and auditing",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/JoaoPedroSousaC/meet-selfhosted.git"
+  },
+  "homepage": "https://github.com/JoaoPedroSousaC/meet-selfhosted#readme",
+  "bugs": {
+    "url": "https://github.com/JoaoPedroSousaC/meet-selfhosted/issues"
+  },
   "scripts": {
     "dev": "turbo run dev",
     "build": "turbo run build",

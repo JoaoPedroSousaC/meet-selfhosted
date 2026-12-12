@@ -1,110 +1,150 @@
 # Meet
 
-Aplicativo de videoconferência self-hosted para até 20 participantes, com painel administrativo para acompanhamento e auditoria.
+**A lightweight, self-hosted video conferencing app for small teams (up to 20 people per room), with an admin dashboard for monitoring call quality and auditing meetings.**
 
-## Tecnologias
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![PRs welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](CONTRIBUTING.md)
 
-- **Mídia:** LiveKit (SFU self-hosted)
-- **Backend:** NestJS + Prisma + PostgreSQL
-- **Frontend:** React + Vite + TypeScript + TailwindCSS
-- **Infra:** Docker, pnpm workspaces + Turborepo
+Meet runs on your own server: your calls, your data, no third-party cloud. It is built on the [LiveKit](https://livekit.io) SFU, with a NestJS API and a React web client, and ships as a set of Docker Compose files for development and production.
 
-## Ambiente de Desenvolvimento
+## Validated in production
 
-O ambiente roda totalmente via Docker, com hot-reload ativo. Node/pnpm no host são necessários apenas para testes E2E.
+Meet is not a toy project. Before being open-sourced it was **tested for several days in a real company**, carrying the team's day-to-day meetings, and was **validated** for that use.
 
-**1. Subir a stack:**
+In that evaluation, **Meet consumed less CPU and memory than Jitsi Meet**. A big part of the reason is architectural:
+
+- **Jitsi Meet** runs several separate services to carry a call: an XMPP server (Prosody), a focus/conference controller (Jicofo) and a Java video bridge (Jitsi Videobridge), plus the web frontend.
+- **Meet** runs a single media server, LiveKit, written in Go and compiled to one binary, next to a small Node.js API and PostgreSQL. There is no XMPP layer and no JVM.
+
+Fewer moving parts means less idle overhead, a smaller attack surface and an easier server to operate.
+
+## Features
+
+**For people in a call**
+
+- Rooms with a shareable link; signed-in users and **guests** (no account, just a name)
+- Pre-join screen to test camera and microphone before entering
+- Camera, microphone and speaker selection, switchable during the call
+- Screen sharing, multiple video layouts and pinning a participant
+- In-call chat with message previews, people panel and speaking indicators
+- Join/leave sounds
+- Mobile-friendly call screen (including iPhone safe areas)
+- Clear feedback when the browser can't reach the media server (firewall, VPN, restrictive Wi-Fi), with a retry button
+
+**For administrators**
+
+- **Dashboard** with live rooms and meeting history by day
+- **Connections** view: live connection health per participant (good, unstable, dropped), latency, packet loss, bandwidth and devices in use
+- **Per-participant timeline**: drops, reconnections, device changes, network changes (Wi-Fi ↔ cellular) and charts over time
+- **Whole-meeting view**: every participant on the same time axis, with automatic detection of **collective drops**, a sign that the problem is on the server or its network, not on each person's connection
+- **Join failures** for the last 24 hours: who couldn't connect, to which room, why and from which network
+- **Invisible observer mode** for admins, recorded in the audit log
+- Optional **Prometheus + Grafana** stack for server metrics
+
+**Privacy by design**
+
+- Public IPs are stored **masked** (`187.45.1.x`, or the /48 prefix for IPv6), never in full
+- Numeric telemetry samples are deleted after a configurable retention period (5 days by default)
+- Passwords hashed with Argon2; sessions in HTTP-only cookies
+
+> The user interface is currently in **Brazilian Portuguese**. Translations are a welcome contribution, see [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Tech stack
+
+| Layer    | Technology                                           |
+| -------- | ---------------------------------------------------- |
+| Media    | [LiveKit](https://livekit.io) (self-hosted SFU)      |
+| Backend  | NestJS, Prisma, PostgreSQL                           |
+| Frontend | React 19, Vite, TypeScript, Tailwind CSS             |
+| Tooling  | pnpm workspaces, Turborepo, Jest, Vitest, Playwright |
+| Infra    | Docker Compose, Nginx (TLS), Prometheus, Grafana     |
+
+```
+apps/
+  api/        NestJS API: auth, rooms, LiveKit tokens, dashboard, telemetry
+  web/        React client: call UI and admin dashboard
+packages/
+  shared/     Types and helpers shared by API and web
+infra/        Docker Compose files, LiveKit, Nginx and observability config
+```
+
+## Quick start (development)
+
+The whole development environment runs in Docker with hot reload. Node.js and pnpm on the host are only needed to run tests and the end-to-end suite.
+
+**Requirements:** Docker with Docker Compose. For tests: Node.js 24 (see `.nvmrc`) and pnpm 11.
+
 ```bash
+git clone https://github.com/JoaoPedroSousaC/meet-selfhosted.git
+cd meet-selfhosted
 docker compose -f infra/docker-compose.yml up -d --build
-# ou usando o atalho: pnpm docker:up
+# or: pnpm docker:up
 ```
 
-**2. Acessar a aplicação:**
-Abra [http://localhost:5173](http://localhost:5173). 
-*Conta padrão de admin:* `admin@mail.com` / `senha#123`
+Open <http://localhost:5173>.
 
-### Comandos Úteis
+Development admin account: `admin@mail.com` / `senha#123`. This credential is public and only exists in development; the seed refuses to create it in production.
+
+### Useful commands
 
 ```bash
-pnpm docker:logs    # Ver logs da API e Web
-pnpm docker:down    # Parar serviços (mantém dados)
-pnpm test           # Executar testes
-pnpm typecheck      # Checar tipagem
+pnpm docker:logs    # Follow API and web logs
+pnpm docker:down    # Stop the services (keeps the data)
+pnpm test           # Run unit tests
+pnpm typecheck      # Type-check every package
 ```
 
-> **Nota:** Modificações no `packages/shared` exigem rebuild (`pnpm docker:up`). Novas migrações devem rodar no container da API.
+> Changes to `packages/shared` require a rebuild (`pnpm docker:up`). New Prisma migrations must be created inside the API container.
 
-## Deploy em Produção
+## Production deployment
 
-O ambiente de produção utiliza Nginx para gerenciar o domínio e TLS.
+Production runs behind Nginx, which handles the domain, TLS and the HTTP → HTTPS redirect.
 
-### 1. Preparação da Rede
-- IP local fixo e DDNS configurado.
-- Libere as portas no roteador apontando para o IP do servidor:
-  - **80/TCP e 443/TCP** (Nginx)
-  - **50000-50019/UDP** (Tráfego WebRTC do LiveKit - **obrigatório para vídeo/áudio**)
-  - **7881/TCP** (LiveKit Fallback)
+### 1. Network
 
-### 2. Certificados TLS
-Crie a pasta `infra/certs/` e adicione seus certificados do DDNS/Domínio:
-- `fullchain.pem` (Certificado + CA bundle concatenados)
-- `privkey.pem` (Sua chave privada)
+- A fixed local IP for the server and a domain or DDNS hostname pointing to it.
+- Forward these ports from the router (or open them in the firewall) to the server:
+  - **80/TCP and 443/TCP**: Nginx
+  - **50000–50019/UDP**: LiveKit WebRTC media, **required for audio and video**
+  - **7881/TCP**: LiveKit TCP fallback
 
-### 3. Configuração
+### 2. TLS certificates
+
+Create `infra/certs/` and add your certificate files (this folder is git-ignored):
+
+- `fullchain.pem`: certificate and CA bundle concatenated
+- `privkey.pem`: private key
+
+### 3. Configuration
+
 ```bash
 cp infra/.env.prod.example infra/.env
 ```
-Edite o arquivo `infra/.env` definindo o `DOMAIN` e preenchendo as senhas e secrets.
 
-### 4. Execução
+Edit `infra/.env`: set `DOMAIN` and fill in every password and secret. Generate each secret with `openssl rand -hex 32`. Never commit `infra/.env`.
+
+### 4. Run
+
 ```bash
 cd infra
 docker compose -f docker-compose.prod.yml --env-file .env up -d --build
 ```
-Acesse `https://seu-dominio`. O login só funciona via HTTPS.
 
-## Conexões (painel do admin)
+Open `https://your-domain`. Login only works over HTTPS.
 
-O item **Conexões** da barra lateral mostra, para quem está em reunião agora, a
-saúde da conexão (boa, instável, caiu), latência, perda, banda e os aparelhos em
-uso. Clicando numa pessoa abre a linha do tempo dela naquela reunião — quedas,
-reconexões, trocas de microfone/câmera/saída de som — e os gráficos ao longo do
-tempo. O mesmo detalhe é alcançado pelo **Histórico** do Painel, clicando no
-nome de um participante.
+## Connection monitoring
 
-Clicando no nome da sala (em Conexões ou no Histórico) abre a **reunião
-inteira**: todos os participantes no mesmo eixo de tempo, com quedas e
-instabilidade marcadas. Quando caem ao menos 2 pessoas e ao menos metade da sala
-num intervalo de 60 segundos, a tela aponta uma **queda coletiva** — sinal de
-problema no servidor ou na rede dele, não na internet de cada um — e o horário
-para conferir no Grafana. A troca de rede (Wi-Fi ↔ celular, rede mais lenta)
-também entra na linha do tempo, nos navegadores que informam isso (Chrome e Edge).
+Each participant's browser reports connection stats to the API every 10 seconds. Someone who is still in the room but has not reported for more than 30 seconds shows as **Dropped**, unless the page went to the background first (they switched apps, locked the phone or hid the tab): then they show as **In background**, because the browser freezes hidden tabs and the silence is expected.
 
-Os dados vêm do navegador de cada participante, que reporta a cada 10 segundos.
-Quem está na sala mas parou de reportar há mais de 30 segundos aparece como
-**Caiu** — a não ser que a tela tenha saído de vista antes (trocou de app ou
-bloqueou o celular, escondeu a aba): aí aparece **Em segundo plano**, porque o
-navegador congela a aba e o silêncio é esperado.
+When at least 2 people **and** at least half of the room drop within 60 seconds, the meeting view flags a **collective drop** and shows the time to check in Grafana. Network changes are recorded in browsers that expose them (Chrome and Edge). Wi-Fi network names are never shown: no browser exposes them.
 
-A API também registra a **rede pública** de onde cada pessoa envia, pelo IP, e
-marca na linha do tempo quando ela muda no meio da reunião (de um Wi-Fi para
-outro, do Wi-Fi para o 4G). O IP é guardado mascarado (`187.45.1.x`, ou o
-prefixo /48 no IPv6), nunca inteiro. O nome da rede Wi-Fi não aparece: nenhum
-navegador o expõe. Atrás do nginx, a API confia no `X-Forwarded-For` só de
-proxies em rede privada.
+The API records the public network each participant sends from and marks it on the timeline when it changes mid-meeting. Behind Nginx, the API only trusts `X-Forwarded-For` from proxies on a private network.
 
-Quem tenta entrar e não conecta ao servidor de vídeo — firewall, VPN, Wi-Fi que
-bloqueia — vê uma tela explicando e um botão para tentar de novo, e a tentativa
-aparece em **Conexões**, em "Não conseguiram entrar", por 24 horas: quem, em que
-sala, o motivo e de qual rede.
+Events (drops, device changes) are kept indefinitely. Numeric samples (the data behind the charts) are deleted after `TELEMETRY_SAMPLE_RETENTION_DAYS` days, 5 by default.
 
-Os eventos (quedas, trocas de aparelho) ficam guardados para sempre. As leituras
-numéricas (as que alimentam os gráficos) são apagadas depois de
-`TELEMETRY_SAMPLE_RETENTION_DAYS` dias — o padrão é 5.
+## Monitoring with Prometheus and Grafana (optional)
 
-## Monitoramento (Opcional)
-
-É possível subir uma stack extra com Prometheus e Grafana. Defina a `GRAFANA_ADMIN_PASSWORD` no seu `infra/.env` e execute:
+Set `GRAFANA_ADMIN_PASSWORD` in `infra/.env` and start the extra stack:
 
 ```bash
 docker compose -f infra/docker-compose.prod.yml \
@@ -112,7 +152,24 @@ docker compose -f infra/docker-compose.prod.yml \
                -f infra/docker-compose.obs.yml up -d
 ```
 
-Acesse o Grafana localmente via `http://localhost:3000`.
+Grafana listens only on the server's loopback, at <http://localhost:3000>. On a remote server, reach it through an SSH tunnel:
 
----
-*Para troubleshoot avançado (problemas de TURN corporativo, conexões em loopback de casa, ou renovação de certificado), consulte o histórico deste repositório ou verifique logs via `docker compose logs`.*
+```bash
+ssh -L 3000:localhost:3000 user@your-server
+```
+
+## Troubleshooting
+
+- **Audio/video never connects but the page loads:** UDP 50000–50019 is not reaching the server. Check port forwarding and the firewall; restrictive networks fall back to TCP 7881.
+- **Login does nothing:** session cookies are `Secure`, so production login requires HTTPS.
+- **Anything else:** `docker compose logs <service>` for `api`, `livekit` or `nginx` is the best starting point.
+
+## Contributing
+
+Contributions are welcome: bug reports, features, translations and docs. Read [CONTRIBUTING.md](CONTRIBUTING.md) to get started, and please follow the [Code of Conduct](CODE_OF_CONDUCT.md).
+
+To report a security issue, do **not** open a public issue: see [SECURITY.md](SECURITY.md).
+
+## License
+
+[MIT](LICENSE) © João Pedro
