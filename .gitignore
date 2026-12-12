@@ -23,3 +23,8 @@ infra/postgres_data/
 infra/certs/
 
 docs/superpowers/
+
+# Ferramentas locais de agentes (worktrees, rascunhos): nunca entram no repositório.
+.claude/worktrees/
+.claude/settings.local.json
+.superpowers/
